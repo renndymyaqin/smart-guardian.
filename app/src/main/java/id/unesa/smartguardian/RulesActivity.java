@@ -134,6 +134,29 @@ public class RulesActivity extends Activity {
         t.addView(pr);
         c.addView(t);
 
+        // Filter konten & doomscrolling
+        c.addView(Ui.label(this, "Filter konten & doomscrolling"));
+        LinearLayout fc = Ui.card(this);
+        Switch f1 = new Switch(this);
+        f1.setText("Blokir konten 18+ dan judi online (TikTok, IG, X/Twitter, Telegram, browser, dll.)");
+        f1.setTextColor(Ui.NAVY);
+        f1.setChecked(Store.filterOn(this));
+        f1.setOnCheckedChangeListener((x, v) -> { Store.setFilterOn(this, v); Store.log(this, "Filter 18+ & judi: " + (v ? "aktif" : "mati")); });
+        fc.addView(f1);
+        Switch f2 = new Switch(this);
+        f2.setText("Deteksi doomscrolling (konten positif tetap boleh)");
+        f2.setTextColor(Ui.NAVY);
+        f2.setPadding(0, Ui.dp(this, 10), 0, 0);
+        f2.setChecked(Store.doomOn(this));
+        f2.setOnCheckedChangeListener((x, v) -> { Store.setDoomOn(this, v); Store.log(this, "Deteksi doomscrolling: " + (v ? "aktif" : "mati")); });
+        fc.addView(f2);
+        boolean dm = Store.demo(this);
+        fc.addView(Ui.text(this, "Doomscrolling = " + ContentMonitor.minSwipes(dm) + "+ geseran dalam " + ContentMonitor.windowMs(dm) / 60000
+                + " menit dengan konten mayoritas bukan positif. Konten edukatif, ibadah, olahraga, dan keterampilan tidak memakan batas harian dan tidak memicu pengingat.", 13, Ui.MUTED, false));
+        if (!ProtectorService.active(this))
+            fc.addView(Ui.text(this, "Butuh Pelindung (Aksesibilitas) aktif, lihat bagian Perlindungan di bawah.", 13, Ui.AMBER, true));
+        c.addView(fc);
+
         // 3. PIN dan kesepakatan
         c.addView(Ui.label(this, "3 · Kesepakatan"));
         LinearLayout k = Ui.card(this);

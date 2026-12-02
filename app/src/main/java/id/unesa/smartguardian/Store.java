@@ -133,4 +133,21 @@ public final class Store {
         p(c).edit().putString("log", all).apply();
     }
     public static String logText(Context c) { return p(c).getString("log", ""); }
+
+    // ---------- filter konten & doomscrolling ----------
+    public static boolean filterOn(Context c) { return p(c).getBoolean("filterOn", true); }
+    public static void setFilterOn(Context c, boolean v) { p(c).edit().putBoolean("filterOn", v).apply(); }
+    public static boolean doomOn(Context c) { return p(c).getBoolean("doomOn", true); }
+    public static void setDoomOn(Context c, boolean v) { p(c).edit().putBoolean("doomOn", v).apply(); }
+    /** Waktu konten positif hari ini per aplikasi (tidak memakan kuota harian). */
+    public static long posMs(Context c, String pkg) { return p(c).getLong("pos" + today() + "_" + pkg, 0); }
+    public static void addPosMs(Context c, String pkg, long ms) { p(c).edit().putLong("pos" + today() + "_" + pkg, posMs(c, pkg) + ms).apply(); }
+
+    // ---------- tantangan offline ----------
+    public static String chId(Context c) { return p(c).getString("chId", ""); }
+    public static long chEnd(Context c) { return p(c).getLong("chEnd", 0); }
+    public static boolean chRunning(Context c) { return !chId(c).isEmpty() && System.currentTimeMillis() < chEnd(c); }
+    public static void startChallenge(Context c, String id, long ms) { p(c).edit().putString("chId", id).putLong("chEnd", System.currentTimeMillis() + ms).putLong("chStart", System.currentTimeMillis()).apply(); }
+    public static long chStart(Context c) { return p(c).getLong("chStart", 0); }
+    public static void stopChallenge(Context c) { p(c).edit().putString("chId", "").putLong("chEnd", 0).apply(); }
 }

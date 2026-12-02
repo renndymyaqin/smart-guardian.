@@ -1,0 +1,199 @@
+package id.unesa.smartguardian;
+
+import java.util.ArrayDeque;
+import java.util.Iterator;
+import java.util.Locale;
+
+/**
+ * Pendeteksi jenis konten dan doomscrolling.
+ *
+ * Membaca TEKS yang tampil di layar aplikasi sosial (caption, tagar, judul, nama akun, komentar)
+ * lalu menggolongkannya: POSITIF (edukasi, ibadah, olahraga, keterampilan…), NEGATIF
+ * (kekerasan, drama, ujaran kasar, hoaks…) atau NETRAL. Konten DEWASA (18+) dan JUDI ONLINE
+ * langsung diblokir. Teks hanya diolah di memori, tidak disimpan dan tidak dikirim.
+ *
+ * Doomscrolling = banyak geseran (swipe) dalam waktu singkat dengan konten yang mayoritas
+ * tidak positif. Jika kontennya mayoritas positif, pemakaian dibiarkan.
+ */
+public final class ContentMonitor {
+    private ContentMonitor() {}
+
+    public static final int NEUTRAL = 0, POSITIVE = 1, NEGATIVE = 2, ADULT = 3, GAMBLING = 4;
+
+    // ---------------- aplikasi yang dipantau ----------------
+    private static final String[] FEED_APPS = {
+            "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.ss.android.ugc.aweme", "com.ss.android.ugc.tiktok.lite",
+            "com.instagram.android", "com.instagram.barcelona", "com.facebook.katana", "com.facebook.lite",
+            "com.twitter.android", "com.google.android.youtube", "com.snapchat.android", "video.like",
+            "com.reddit.frontpage", "com.kwai.video", "com.smile.gifmaker", "sg.bigo.live", "com.lemon.lvoverseas"
+    };
+    private static final String[] FILTER_ONLY = {
+            "telegram", "org.thunderdog.challegram", "com.discord", "com.michatapp", "com.whatsapp", "jp.naver.line",
+            "com.android.chrome", "org.mozilla", "com.sec.android.app.sbrowser", "com.opera", "com.ucmobile", "com.uc.browser",
+            "com.brave.browser", "com.microsoft.emmx", "com.mi.globalbrowser", "com.vivo.browser", "com.heytap.browser",
+            "com.duckduckgo", "com.kiwibrowser", "com.yandex.browser", "com.pinterest", "com.tumblr", "com.vk"
+    };
+
+    public static boolean isFeed(String pkg) {
+        for (String p : FEED_APPS) if (pkg.startsWith(p)) return true;
+        return false;
+    }
+
+    public static boolean isFiltered(String pkg) {
+        if (isFeed(pkg)) return true;
+        for (String p : FILTER_ONLY) if (pkg.contains(p)) return true;
+        return false;
+    }
+
+    // ---------------- kamus kata ----------------
+    private static final String[] ADULT_W = {
+            "bokep", "porn", "porno", "pornhub", "xvideos", "xnxx", "xhamster", "redtube", "youporn", "brazzers",
+            "nsfw", "onlyfans", "fansly", "hentai", "rule34", "r18", "xxx", "jav", "sange", "colmek", "coli", "ngewe",
+            "memek", "kontol", "toket", "ngentot", "entot", "bugil", "telanjang", "mesum", "bispak", "lendir", "vcs",
+            "openbo", "nude", "nudes", "naked", "boobs", "pussy", "dick", "horny", "milf", "camgirl", "sexcam", "sextape",
+            "pemersatubangsa", "pemersatu", "indo18", "viral18", "simontok", "avtub"
+    };
+    private static final String[] ADULT_P = {
+            "open bo", "video syur", "konten dewasa", "adult content", "link bokep", "link viral 18",
+            "full video tanpa sensor", "tanpa sensor", "video panas", "vcs berbayar", "jual konten", "real sex", "porn video",
+            "only fans", "sex video", "video sex", "video seks"
+    };
+    private static final String[] GAMBLE_W = {
+            "judol", "togel", "sbobet", "maxwin", "gacor", "slot88", "slot777", "pragmatic", "olympus", "mahjong ways",
+            "toto4d", "4d", "bandarq", "dominoqq", "pkv", "jackpot"
+    };
+    private static final String[] GAMBLE_P = {
+            "slot gacor", "situs slot", "link slot", "judi online", "judi bola", "rtp slot", "rtp live", "scatter hitam",
+            "depo 5k", "depo 10k", "depo 20k", "depo 25k", "depo 50k", "wd lancar", "casino online", "kasino online",
+            "bonus new member", "pola gacor", "jam gacor", "bandar togel", "situs judi", "taruhan bola"
+    };
+    private static final String[] NEG_W = {
+            "gore", "mutilasi", "pembunuhan", "dibunuh", "sadis", "tawuran", "bacok", "begal", "berdarah", "bully",
+            "perundungan", "hoaks", "hoax", "fitnah", "julid", "gosip", "ghibah", "drama", "prank", "flexing", "toxic",
+            "cringe", "anjing", "bangsat", "goblok", "tolol", "bajingan", "kampret", "brengsek", "jancok", "asu", "babi",
+            "sialan", "mampus", "rasis", "hina", "menghina", "nyinyir", "labrak", "ribut", "hujat", "cancel", "skandal",
+            "selingkuh", "pelakor", "ngamuk", "kerusuhan", "bunuh", "kekerasan", "pamer", "haters", "spill", "aib", "war"
+    };
+    private static final String[] NEG_P = {
+            "kecelakaan maut", "video viral kekerasan", "detik detik", "bikin emosi", "auto emosi", "adu jotos",
+            "rich kid", "spill aib", "tanpa sensor"
+    };
+    private static final String[] POS_W = {
+            "edukasi", "edukatif", "belajar", "pelajaran", "tutorial", "tips", "sains", "science", "matematika", "fisika",
+            "kimia", "biologi", "sejarah", "geografi", "ekonomi", "english", "grammar", "vocabulary", "coding",
+            "programming", "python", "javascript", "kajian", "ngaji", "dakwah", "tausiyah", "ceramah", "quran", "alquran",
+            "hadis", "hadits", "sholawat", "doa", "motivasi", "inspirasi", "produktif", "produktivitas", "olahraga",
+            "workout", "senam", "lari", "resep", "masak", "memasak", "fakta", "pengetahuan", "ilmu", "beasiswa", "karier",
+            "karir", "literasi", "buku", "membaca", "teknologi", "robotik", "matkul", "kuliah", "sekolah", "ujian",
+            "utbk", "snbt", "rumus", "latihan", "penjelasan", "explained", "learn", "learning", "study", "studytok",
+            "booktok", "edutok", "diy", "kerajinan", "menggambar", "melukis", "gitar", "piano", "musik", "bahasa",
+            "mindfulness", "meditasi", "bersyukur", "sedekah", "kebaikan", "relawan", "lingkungan", "sains", "riset",
+            "penelitian", "museum", "budaya", "tradisi", "wisata", "alam", "hewan", "tanaman", "bercocok", "bisnis",
+            "wirausaha", "umkm", "kesehatan", "gizi", "parenting", "skill", "keterampilan"
+    };
+    private static final String[] POS_P = {
+            "growth mindset", "study with me", "how to", "cara membuat", "cara belajar", "life hack", "self improvement",
+            "pengembangan diri", "kesehatan mental", "public speaking", "bahasa inggris", "bahasa arab", "tips belajar",
+            "fun fact", "tahukah kamu", "did you know"
+    };
+
+    /** Hasil penggolongan satu tampilan layar. */
+    public static final class Verdict {
+        public int kind = NEUTRAL;
+        public int pos, neg;
+        public String reason = "";
+    }
+
+    /** Huruf kecil, tanda baca jadi spasi. leet=true juga mengubah angka penyamar (b0kep → bokep). */
+    public static String normalize(String raw, boolean leet) {
+        String s = raw.toLowerCase(Locale.ROOT);
+        if (leet) s = s.replace('0', 'o').replace('3', 'e').replace('1', 'i').replace('4', 'a').replace('5', 's').replace('7', 't').replace('@', 'a').replace('$', 's');
+        StringBuilder b = new StringBuilder(" ");
+        for (char ch : s.toCharArray()) b.append(Character.isLetterOrDigit(ch) || ch == '+' ? ch : ' ');
+        return b.append(' ').toString().replaceAll(" +", " ");
+    }
+
+    private static int count(String norm, String raw, String[] words, String[] phrases) {
+        int n = 0;
+        for (String w : words) if (norm.contains(" " + w + " ")) n++;
+        for (String p : phrases) if (raw.contains(p) || norm.contains(" " + p + " ")) n++;
+        return n;
+    }
+
+    public static Verdict classify(String screenText) {
+        Verdict v = new Verdict();
+        if (screenText == null || screenText.trim().isEmpty()) return v;
+        String raw = screenText.toLowerCase(Locale.ROOT);
+        String norm = normalize(screenText, false);
+        String leet = normalize(screenText, true);
+        int adult = Math.max(count(norm, raw, ADULT_W, ADULT_P), count(leet, raw, ADULT_W, ADULT_P));
+        int gamble = count(norm, raw, GAMBLE_W, GAMBLE_P);
+        v.pos = count(norm, raw, POS_W, POS_P);
+        v.neg = count(norm, raw, NEG_W, NEG_P);
+        // "18+" / "21+" saja belum tentu dewasa (bisa soal umur); dihitung bila disertai kata pemicu
+        if (adult == 0 && (raw.contains("18+") || raw.contains("21+") || raw.contains("18 +"))) {
+            for (String w : new String[]{"video", "link", "konten", "full", "viral", "foto", "film dewasa", "khusus dewasa", "nsfw", "join", "grup", "channel"})
+                if (norm.contains(" " + w + " ") || raw.contains(w)) { adult = 1; break; }
+        }
+        if (adult >= 1) { v.kind = ADULT; v.reason = "Konten dewasa / 18+"; return v; }
+        if (gamble >= 2 || (gamble >= 1 && (raw.contains("slot") || raw.contains("depo") || raw.contains("judi")))) {
+            v.kind = GAMBLING; v.reason = "Judi online"; return v;
+        }
+        if (v.pos >= 1 && v.pos > v.neg) v.kind = POSITIVE;
+        else if (v.neg >= 1 && v.neg >= v.pos) v.kind = NEGATIVE;
+        return v;
+    }
+
+    // ---------------- doomscrolling ----------------
+    private static final class Swipe { long t; int kind; String pkg; Swipe(long t, int k, String p) { this.t = t; kind = k; pkg = p; } }
+    private static final ArrayDeque<Swipe> swipes = new ArrayDeque<>();
+    private static long lastSwipe = 0;
+    private static int lastKind = NEUTRAL;
+    private static String lastPkg = "";
+    private static long lastKindAt = 0;
+
+    /** Catat penggolongan terbaru (dipanggil saat layar berubah). */
+    public static synchronized void seen(String pkg, int kind, long now) {
+        lastPkg = pkg; lastKind = kind; lastKindAt = now;
+    }
+
+    /** Catat satu geseran feed. Geseran berdekatan (< 700 ms) dihitung satu. */
+    public static synchronized boolean swipe(String pkg, int kind, long now) {
+        if (now - lastSwipe < 700) return false;
+        lastSwipe = now;
+        swipes.add(new Swipe(now, kind, pkg));
+        while (swipes.size() > 600) swipes.poll();
+        return true;
+    }
+
+    /** {jumlah geseran, positif, negatif, netral} dalam jendela waktu terakhir. */
+    public static synchronized int[] window(long now, long ms) {
+        int n = 0, p = 0, ng = 0, ne = 0;
+        Iterator<Swipe> it = swipes.descendingIterator();
+        while (it.hasNext()) {
+            Swipe s = it.next();
+            if (now - s.t > ms) break;
+            n++;
+            if (s.kind == POSITIVE) p++; else if (s.kind == NEGATIVE) ng++; else ne++;
+        }
+        return new int[]{n, p, ng, ne};
+    }
+
+    public static synchronized void resetWindow() { swipes.clear(); }
+
+    /**
+     * Apakah aplikasi ini sedang dipakai untuk konten positif?
+     * Dipakai penjaga: waktu menonton konten positif tidak memakan kuota dan tidak memicu pengingat.
+     */
+    public static synchronized boolean positiveNow(String pkg, long now) {
+        if (!pkg.equals(lastPkg) || now - lastKindAt > 45_000L) return false;
+        int[] w = window(now, 3 * 60_000L);
+        if (w[0] >= 4) return w[1] * 2 >= w[0];     // mayoritas geseran terakhir positif
+        return lastKind == POSITIVE;                 // menonton satu video/artikel positif
+    }
+
+    // ambang (mode demo lebih cepat untuk presentasi)
+    public static long windowMs(boolean demo) { return demo ? 2 * 60_000L : 15 * 60_000L; }
+    public static int minSwipes(boolean demo) { return demo ? 15 : 80; }
+    public static long cooldownMs(boolean demo) { return demo ? 90_000L : 15 * 60_000L; }
+}

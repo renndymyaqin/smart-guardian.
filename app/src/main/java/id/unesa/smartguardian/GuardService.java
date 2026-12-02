@@ -57,7 +57,7 @@ public class GuardService extends Service {
     private static final long REFRESH = 30_000L;
     private static final long EMERGENCY_MS = 5 * 60_000L;
 
-    private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4, K_PROTECT = 5;
+    private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4, K_PROTECT = 5, K_CHAL = 6;
     private long protectOkUntil = 0;
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -77,6 +77,8 @@ public class GuardService extends Service {
     private final Map<String, Long> used = new HashMap<>();
     private final Map<String, Long> emergencyUntil = new HashMap<>();
     private final Map<String, Boolean> lockCounted = new HashMap<>();
+    private final Map<String, Long> posPending = new HashMap<>();
+    private long lastPosFlush = 0;
 
     private final Runnable loop = new Runnable() {
         @Override public void run() {
@@ -123,7 +125,7 @@ public class GuardService extends Service {
         lastTick = now;
 
         String d = Store.today();
-        if (!d.equals(day)) { day = d; used.clear(); emergencyUntil.clear(); lockCounted.clear(); contMs = 0; tierShown = 0; lastRefresh = 0; }
+        if (!d.equals(day)) { posPending.clear(); day = d; used.clear(); emergencyUntil.clear(); lockCounted.clear(); contMs = 0; tierShown = 0; lastRefresh = 0; }
 
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         boolean interactive = pm == null || pm.isInteractive();
@@ -137,6 +139,17 @@ public class GuardService extends Service {
         updateForeground(now);
         if (guardScreen(now)) return;
         if (overlayKind == K_PROTECT) hide();
+        ChallengeActivity.complete(this);
+        if (now - lastPosFlush > 15_000L) flushPos(now);
+
+        // Tantangan offline berjalan → media sosial & aplikasi berbatas dikunci
+        Map<String, Integer> lim0 = Store.limits(this);
+        if (Store.chRunning(this) && fg != null && (ContentMonitor.isFeed(fg) || (lim0.containsKey(fg) && lim0.get(fg) > 0))) {
+            if (overlayKind != K_CHAL || !fg.equals(overlayPkg)) showChallengeLock(fg);
+            else updateCountdown(now);
+            return;
+        }
+        if (overlayKind == K_CHAL) hide();
         Map<String, Integer> limits = Store.limits(this);
         if (now - lastRefresh > REFRESH) {
             lastRefresh = now;
@@ -165,7 +178,9 @@ public class GuardService extends Service {
         if (em != null && now < em) { if (overlay != null) hide(); return; }
 
         long limitMs = limits.get(fg) * 60_000L;
-        long u = used.containsKey(fg) ? used.get(fg) : 0L;
+        long raw = used.containsKey(fg) ? used.get(fg) : 0L;
+        // Konten positif tidak memakan kuota harian
+        long u = Math.max(0L, raw - posMs(fg));
 
         // 1) Aturan pemakaian harian
         if (u >= limitMs) {
@@ -183,7 +198,12 @@ public class GuardService extends Service {
         if (overlay != null) return; // kartu tingkat 1/2 masih terbuka
 
         // 3) Pemakaian berjalan
-        used.put(fg, u + dt);
+        used.put(fg, raw + dt);
+        if (Store.doomOn(this) && ContentMonitor.positiveNow(fg, now)) {
+            // Sedang menonton konten positif: tidak dihitung sebagai pemakaian tanpa jeda
+            posPending.put(fg, posPending.getOrDefault(fg, 0L) + dt);
+            return;
+        }
         contMs += dt;
         long[] t = Store.tiersMs(this);
         if (contMs >= t[2] && tierShown < 3) {
@@ -363,9 +383,37 @@ public class GuardService extends Service {
         show(card, K_LIMIT, pkg);
     }
 
+    private long posMs(String pkg) { return Store.posMs(this, pkg) + posPending.getOrDefault(pkg, 0L); }
+
+    private void flushPos(long now) {
+        lastPosFlush = now;
+        for (Map.Entry<String, Long> e : posPending.entrySet()) if (e.getValue() > 0) Store.addPosMs(this, e.getKey(), e.getValue());
+        posPending.clear();
+    }
+
+    private void showChallengeLock(String pkg) {
+        Object[] o = ChallengeActivity.find(Store.chId(this));
+        LinearLayout card = baseCard((String) o[1], "Tantangan offline berjalan",
+                "Kamu sedang menjalankan \"" + o[2] + "\". " + Usage.label(this, pkg) + " dikunci sampai waktunya habis. Sedikit lagi!");
+        countdown = Ui.text(this, "", 30, Ui.BLUE, true);
+        countdown.setGravity(Gravity.CENTER);
+        card.addView(countdown);
+        Button back = Ui.button(this, "Kembali ke tantangan", true);
+        back.setOnClickListener(v -> { hide(); ChallengeActivity.open(this); });
+        card.addView(back);
+        Button home = Ui.button(this, "Ke layar utama", false);
+        home.setOnClickListener(v -> { hide(); goHome(); });
+        card.addView(home);
+        show(card, K_CHAL, pkg);
+        updateCountdown(System.currentTimeMillis());
+    }
+
     private void updateCountdown(long now) {
         if (countdown == null) return;
-        if (overlayKind == K_PAUSE || (overlay == null && pauseUntil > now)) {
+        if (overlayKind == K_CHAL) {
+            long s = Math.max(0, (Store.chEnd(this) - now) / 1000);
+            countdown.setText(String.format(java.util.Locale.US, "%02d:%02d", s / 60, s % 60));
+        } else if (overlayKind == K_PAUSE || (overlay == null && pauseUntil > now)) {
             long s = Math.max(0, (pauseUntil - now) / 1000);
             countdown.setText(String.format(java.util.Locale.US, "%02d:%02d", s / 60, s % 60));
         } else {
@@ -411,44 +459,7 @@ public class GuardService extends Service {
     }
 
     /** Pertanyaan growth mindset: tombol aksi baru aktif setelah dijawab. */
-    private void addQuestion(LinearLayout card, List<Button> acts) {
-        String[] q = GrowthMindset.randomQuestion();
-        LinearLayout box = Ui.column(this);
-        box.setBackground(Ui.round(Ui.SOFT, Ui.dp(this, 18)));
-        int p = Ui.dp(this, 14);
-        box.setPadding(p, p, p, p);
-        box.setLayoutParams(Ui.fullW(this, 12));
-        box.addView(Ui.text(this, "PERTANYAAN GROWTH MINDSET", 11, Ui.BLUE, true));
-        box.addView(Ui.text(this, q[0], 15.5f, Ui.NAVY, true));
-        TextView fb = Ui.text(this, "Jawab dulu untuk melanjutkan.", 13, Ui.MUTED, false);
-        fb.setPadding(0, Ui.dp(this, 8), 0, 0);
-
-        List<Integer> order = new ArrayList<>();
-        for (int i = 1; i <= 3; i++) order.add(i);
-        Collections.shuffle(order);
-        List<LinearLayout> opts = new ArrayList<>();
-        for (int idx : order) {
-            LinearLayout o = Ui.option(this, q[idx], null, false);
-            final int fi = idx;
-            o.setOnClickListener(v -> {
-                boolean growth = fi == 1;
-                Store.mindsetAnswer(this, growth);
-                for (LinearLayout x : opts) x.setClickable(false);
-                o.setBackground(Ui.stroke(this, growth ? Color.parseColor("#ECFDF3") : Color.parseColor("#FFF7ED"), growth ? Ui.OK : Ui.AMBER));
-                fb.setText(growth
-                        ? "✓ " + GrowthMindset.GROWTH_FEEDBACK[(int) (Math.random() * GrowthMindset.GROWTH_FEEDBACK.length)]
-                        : "Pola pikir yang lebih bertumbuh: \"" + q[1] + "\". " + GrowthMindset.FIXED_FEEDBACK);
-                fb.setTextColor(growth ? Ui.OK : Ui.AMBER);
-                for (Button b : acts) { b.setEnabled(true); b.setAlpha(1f); }
-                Store.addXp(this, growth ? 10 : 4);
-            });
-            opts.add(o);
-            box.addView(o);
-        }
-        box.addView(fb);
-        card.addView(box);
-        for (Button b : acts) { b.setEnabled(false); b.setAlpha(0.45f); }
-    }
+    private void addQuestion(LinearLayout card, List<Button> acts) { Cards.question(this, card, acts); }
 
     /** Buka darurat: PIN pendamping jika ada, jika tidak tekan lama. */
     private void addEmergency(LinearLayout card, String pkg) {
@@ -490,7 +501,9 @@ public class GuardService extends Service {
     }
 
     private void show(LinearLayout card, int kind, String pkg) {
+        TextView keep = countdown; // hide() mengosongkan countdown milik kartu baru
         hide();
+        countdown = keep;
         FrameLayout root = new FrameLayout(this) {
             @Override public boolean dispatchKeyEvent(KeyEvent event) {
                 if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) return true; // tombol kembali tidak menutup kartu

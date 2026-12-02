@@ -135,6 +135,9 @@ public class MainActivity extends Activity {
         Button m = Ui.button(this, "Masuk ruang meditasi", true);
         m.setOnClickListener(v -> startActivity(new Intent(this, MeditationActivity.class)));
         c.addView(m);
+        Button ch = Ui.button(this, Store.chRunning(this) ? "Tantangan offline sedang berjalan" : "Tantangan offline (jalan kaki 10 menit, dll.)", false);
+        ch.setOnClickListener(v -> startActivity(new Intent(this, ChallengeActivity.class)));
+        c.addView(ch);
         Button j = Ui.button(this, "Tulis jurnal reflektif", false);
         j.setOnClickListener(v -> startActivity(new Intent(this, JournalActivity.class)));
         c.addView(j);
@@ -220,6 +223,22 @@ public class MainActivity extends Activity {
             c.addView(n);
         }
 
+        // Konten yang ditonton (pendeteksi doomscrolling)
+        int cp = Store.stat(this, "cPos"), cn = Store.stat(this, "cNeg"), cu = Store.stat(this, "cNeu");
+        LinearLayout ct = Ui.card(this);
+        ct.addView(Ui.text(this, "Kualitas konten hari ini", 16, Ui.NAVY, true));
+        if (!ProtectorService.active(this)) {
+            ct.addView(Ui.text(this, "Aktifkan Pelindung (Aksesibilitas) di Aturan pemakaian agar konten positif/negatif dan doomscrolling bisa dideteksi.", 13, Ui.AMBER, true));
+        } else {
+            int tot = Math.max(1, cp + cn + cu);
+            ct.addView(Ui.text(this, "Positif " + cp, 13, Ui.OK, true)); ct.addView(Ui.bar(this, cp / (float) tot, Ui.OK));
+            ct.addView(Ui.text(this, "Netral " + cu, 13, Ui.MUTED, true)); ct.addView(Ui.bar(this, cu / (float) tot, Color.parseColor("#94A3B8")));
+            ct.addView(Ui.text(this, "Negatif " + cn, 13, Ui.WARN, true)); ct.addView(Ui.bar(this, cn / (float) tot, Ui.WARN));
+            ct.addView(Ui.text(this, "Doomscrolling terdeteksi " + Store.stat(this, "doom") + "× · konten 18+ diblokir " + Store.stat(this, "adult") + "× · judi online diblokir " + Store.stat(this, "gamble") + "×", 13, Ui.NAVY, true));
+            ct.addView(Ui.text(this, "Waktu menonton konten positif tidak memakan batas harian.", 12.5f, Ui.MUTED, false));
+        }
+        c.addView(ct);
+
         LinearLayout bal = Ui.card(this);
         bal.addView(Ui.text(this, "Keseimbangan", 16, Ui.NAVY, true));
         long sum = Math.max(1, study + creative + reflex);
@@ -277,7 +296,7 @@ public class MainActivity extends Activity {
                 {"pause", "Mindful pause", "Terima satu ajakan jeda dari Smart Guardian", 40, Store.stat(this, "pause") >= 1},
                 {"journal", "Jurnal bertumbuh", "Tulis satu jurnal refleksi hari ini", 30, Store.stat(this, "journal") >= 1},
                 {"limit", "Patuh kesepakatan", "Semua aplikasi berbatas masih di bawah batas harian", 60, under && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= 18},
-                {"offline", "Offline curiosity quest", Archetype.offlineQuest(Store.riasec(this)), 80, Store.p(this).getBoolean("off" + Store.today(), false)}
+                {"offline", "Tantangan offline", "Selesaikan satu tantangan di luar layar dengan timer, misalnya jalan kaki 10 menit. Saran untukmu: " + Archetype.offlineQuest(Store.riasec(this)), 80, Store.p(this).getBoolean("off" + Store.today(), false)}
         };
         c.addView(Ui.label(this, "Misi hari ini"));
         for (Object[] q : Q) {
@@ -296,8 +315,8 @@ public class MainActivity extends Activity {
                 b.setOnClickListener(v -> { int before = Store.level(this); Store.claim(this, id, (int) q[3]); if (Store.level(this) > before) Store.log(this, "Naik ke level " + Store.level(this)); render(); });
                 k.addView(b);
             } else if (id.equals("offline")) {
-                Button b = Ui.button(this, "Tandai sudah dilakukan", false);
-                b.setOnClickListener(v -> { Store.p(this).edit().putBoolean("off" + Store.today(), true).apply(); render(); });
+                Button b = Ui.button(this, Store.chRunning(this) ? "Lihat tantangan yang berjalan" : "Mulai tantangan dengan timer", false);
+                b.setOnClickListener(v -> startActivity(new Intent(this, ChallengeActivity.class)));
                 k.addView(b);
             } else if (id.equals("limit")) k.addView(Ui.text(this, "Bisa diklaim mulai pukul 18.00 jika masih di bawah batas.", 12.5f, Ui.MUTED, false));
             c.addView(k);

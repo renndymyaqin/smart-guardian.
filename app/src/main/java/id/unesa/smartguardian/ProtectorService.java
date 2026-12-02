@@ -21,6 +21,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -81,7 +83,11 @@ public class ProtectorService extends AccessibilityService {
         keepGuardAlive();
         if (e == null || e.getPackageName() == null || card != null) return;
         String pkg = e.getPackageName().toString().toLowerCase(Locale.ROOT);
-        if (pkg.equals(getPackageName()) || !isSystemScreen(pkg)) return;
+        if (pkg.equals(getPackageName())) return;
+        if (!isSystemScreen(pkg)) {
+            if (Store.enabled(this) && ContentMonitor.isFiltered(pkg)) content(e, pkg);
+            return;
+        }
         if (!protecting()) return;
 
         String text = screenText();
@@ -94,6 +100,112 @@ public class ProtectorService extends AccessibilityService {
         performGlobalAction(GLOBAL_ACTION_BACK);
         performGlobalAction(GLOBAL_ACTION_HOME);
         show();
+    }
+
+    // ------------------------------------------------------------------ filter konten & doomscrolling
+
+    private long lastAnalyze = 0, lastDoom = 0, graceUntil = 0;
+    private String lastSig = "";
+
+    private void content(AccessibilityEvent e, String pkg) {
+        long now = System.currentTimeMillis();
+        if (now < graceUntil) return;
+        int type = e.getEventType();
+        boolean scrolled = type == AccessibilityEvent.TYPE_VIEW_SCROLLED;
+        boolean state = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+        if (!scrolled && !state && now - lastAnalyze < 1500) return;
+        if (now - lastAnalyze < 500) return;
+        lastAnalyze = now;
+
+        String text = screenText();
+        ContentMonitor.Verdict v = ContentMonitor.classify(text);
+
+        // 1) Konten 18+ dan judi online: langsung diblokir
+        if (Store.filterOn(this) && (v.kind == ContentMonitor.ADULT || v.kind == ContentMonitor.GAMBLING)) {
+            Store.inc(this, v.kind == ContentMonitor.ADULT ? "adult" : "gamble");
+            Store.log(this, v.reason + " diblokir di " + Usage.label(this, pkg)); // isi teks tidak disimpan
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            showContentBlock(v, pkg);
+            return;
+        }
+        ContentMonitor.seen(pkg, v.kind, now);
+
+        // 2) Doomscrolling: hitung geseran di aplikasi feed
+        if (!ContentMonitor.isFeed(pkg)) return;
+        String sig = signature(text);
+        boolean newItem = scrolled || (!sig.isEmpty() && !sig.equals(lastSig));
+        lastSig = sig;
+        if (!newItem || !ContentMonitor.swipe(pkg, v.kind, now)) return;
+        Store.inc(this, v.kind == ContentMonitor.POSITIVE ? "cPos" : v.kind == ContentMonitor.NEGATIVE ? "cNeg" : "cNeu");
+        if (!Store.doomOn(this)) return;
+        boolean demo = Store.demo(this);
+        int[] w = ContentMonitor.window(now, ContentMonitor.windowMs(demo));
+        if (w[0] >= ContentMonitor.minSwipes(demo) && w[1] * 2 < w[0] && now - lastDoom > ContentMonitor.cooldownMs(demo)) {
+            lastDoom = now;
+            Store.inc(this, "doom");
+            Store.log(this, "Doomscrolling terdeteksi di " + Usage.label(this, pkg) + ": " + w[0] + " geseran (positif " + w[1] + ", negatif " + w[2] + ")");
+            ContentMonitor.resetWindow();
+            showDoom(w, pkg, demo);
+        }
+    }
+
+    /** Ringkasan teks layar tanpa angka (jumlah like/komentar), untuk mengenali konten baru. */
+    private static String signature(String text) {
+        String t = text.replaceAll("\\d[\\d.,:]*\\s*(rb|jt|k|m|b|K|M|B)?", "").replaceAll(" +", " ").trim();
+        return t.length() > 160 ? t.substring(0, 160) : t;
+    }
+
+    private void showContentBlock(ContentMonitor.Verdict v, String pkg) {
+        LinearLayout c = Cards.base(this, "⛔", v.kind == ContentMonitor.ADULT ? "Konten 18+ diblokir" : "Konten judi online diblokir",
+                v.reason + " terdeteksi di " + Usage.label(this, pkg) + ". Halaman ini ditutup untuk melindungimu. Konten seperti ini sengaja dibuat bikin ketagihan dan merusak fokus.");
+        List<Button> acts = new ArrayList<>();
+        Button out = Ui.button(this, "Keluar dari aplikasi", true);
+        out.setOnClickListener(x -> { hide(); graceUntil = System.currentTimeMillis() + 1500; performGlobalAction(GLOBAL_ACTION_HOME); });
+        acts.add(out);
+        Button med = Ui.button(this, "Masuk ruang meditasi", false);
+        med.setOnClickListener(x -> { hide(); graceUntil = System.currentTimeMillis() + 1500; MeditationActivity.open(this, true); });
+        acts.add(med);
+        Button back = Ui.button(this, "Kembali ke halaman sebelumnya", false);
+        back.setOnClickListener(x -> { hide(); graceUntil = System.currentTimeMillis() + 1500; performGlobalAction(GLOBAL_ACTION_BACK); });
+        acts.add(back);
+        Cards.question(this, c, acts);
+        for (Button b : acts) c.addView(b);
+        attach(c, null);
+    }
+
+    private void showDoom(int[] w, String pkg, boolean demo) {
+        long mins = ContentMonitor.windowMs(demo) / 60_000L;
+        LinearLayout c = Cards.base(this, "🌀", "Terdeteksi doomscrolling",
+                "Kamu menggeser " + w[0] + " konten di " + Usage.label(this, pkg) + " dalam " + mins + " menit terakhir, dan sebagian besar bukan konten positif.");
+        LinearLayout stat = Ui.column(this);
+        stat.setLayoutParams(Ui.fullW(this, 6));
+        stat.addView(Ui.text(this, "Positif " + w[1] + "  ·  Negatif " + w[2] + "  ·  Netral " + w[3], 13.5f, Ui.NAVY, true));
+        stat.addView(Ui.bar(this, w[1] / (float) Math.max(1, w[0]), Ui.OK));
+        c.addView(stat);
+        c.addView(Ui.text(this, "Konten edukatif, ibadah, olahraga, atau keterampilan tetap boleh ditonton. Yang dihentikan adalah scroll tanpa arah.", 12.5f, Ui.MUTED, false));
+        List<Button> acts = new ArrayList<>();
+        Button ch = Ui.button(this, "Tantangan offline: jalan kaki 10 menit", true);
+        ch.setOnClickListener(x -> { hide(); ChallengeActivity.open(this); });
+        acts.add(ch);
+        Button med = Ui.button(this, "Masuk ruang meditasi", false);
+        med.setOnClickListener(x -> { hide(); MeditationActivity.open(this, true); });
+        acts.add(med);
+        Button pos = Ui.button(this, "Cari konten positif saja", false);
+        pos.setOnClickListener(x -> { hide(); graceUntil = System.currentTimeMillis() + 3000; });
+        acts.add(pos);
+        Cards.question(this, c, acts);
+        for (Button b : acts) c.addView(b);
+        attach(c, null);
+    }
+
+    private void attach(View cardView, Runnable onBack) {
+        try {
+            View root = Cards.wrap(this, cardView, onBack);
+            wm.addView(root, Cards.params(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY));
+            card = root;
+        } catch (Exception ex) {
+            Store.log(this, "Kartu gagal tampil");
+        }
     }
 
     /** Perlindungan berlaku selama penjaga aktif dan belum diizinkan lewat PIN. */
