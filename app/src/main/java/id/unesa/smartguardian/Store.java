@@ -3,67 +3,131 @@ package id.unesa.smartguardian;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
-/** Penyimpanan lokal sederhana. Semua data tetap di ponsel. */
+/** Penyimpanan lokal. Semua data hanya ada di ponsel ini. */
 public final class Store {
-    private static final String NAME = "smart_guardian";
     private Store() {}
 
-    public static SharedPreferences p(Context c) {
-        return c.getSharedPreferences(NAME, Context.MODE_PRIVATE);
+    public static SharedPreferences p(Context c) { return c.getSharedPreferences("smart_guardian", Context.MODE_PRIVATE); }
+
+    public static String today() { return new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date()); }
+
+    // ---------- profil & onboarding ----------
+    public static boolean onboarded(Context c) { return p(c).getBoolean("onboarded", false); }
+    public static void setOnboarded(Context c, boolean v) { p(c).edit().putBoolean("onboarded", v).apply(); }
+    public static String name(Context c) { return p(c).getString("name", "Kamu"); }
+    public static void setName(Context c, String v) { p(c).edit().putString("name", v).apply(); }
+    public static Set<String> goals(Context c) { return new HashSet<>(p(c).getStringSet("goals", new HashSet<>())); }
+    public static void setGoals(Context c, Set<String> s) { p(c).edit().putStringSet("goals", new HashSet<>(s)).apply(); }
+
+    /** Skor RIASEC 0-100 per tipe (R, I, A, S, E, C). */
+    public static Map<String, Integer> riasec(Context c) {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        try {
+            JSONObject o = new JSONObject(p(c).getString("riasec", "{}"));
+            for (String k : new String[]{"R", "I", "A", "S", "E", "C"}) m.put(k, o.optInt(k, 0));
+        } catch (Exception e) { for (String k : new String[]{"R", "I", "A", "S", "E", "C"}) m.put(k, 0); }
+        return m;
     }
+    public static void setRiasec(Context c, Map<String, Integer> m) { p(c).edit().putString("riasec", new JSONObject(m).toString()).apply(); }
 
-    public static Set<String> blocked(Context c) {
-        return new HashSet<>(p(c).getStringSet("blocked", new HashSet<>()));
-    }
-
-    public static void setBlocked(Context c, Set<String> s) {
-        p(c).edit().putStringSet("blocked", new HashSet<>(s)).apply();
-    }
-
-    public static boolean demo(Context c) { return p(c).getBoolean("demo", true); }
-    public static void setDemo(Context c, boolean v) { p(c).edit().putBoolean("demo", v).apply(); }
-
+    // ---------- aturan pemakaian ----------
     public static boolean enabled(Context c) { return p(c).getBoolean("enabled", false); }
     public static void setEnabled(Context c, boolean v) { p(c).edit().putBoolean("enabled", v).apply(); }
-
-    /** Lama jeda yang disepakati (menit). */
+    public static boolean demo(Context c) { return p(c).getBoolean("demo", true); }
+    public static void setDemo(Context c, boolean v) { p(c).edit().putBoolean("demo", v).apply(); }
     public static int pauseMin(Context c) { return p(c).getInt("pauseMin", 5); }
     public static void setPauseMin(Context c, int v) { p(c).edit().putInt("pauseMin", v).apply(); }
+    public static String pin(Context c) { return p(c).getString("pin", ""); }
+    public static void setPin(Context c, String v) { p(c).edit().putString("pin", v).apply(); }
+    public static String agreedBy(Context c) { return p(c).getString("agreedBy", ""); }
+    public static void setAgreed(Context c, String who) {
+        p(c).edit().putString("agreedBy", who).putString("agreedAt", new SimpleDateFormat("d MMM yyyy", new Locale("id")).format(new Date())).apply();
+    }
+    public static String agreedAt(Context c) { return p(c).getString("agreedAt", ""); }
 
-    /** Ambang menit untuk tingkat 1, 2, 3. Mode demo: 1, 2, 3 menit. Mode normal: 40, 55, 70 menit. */
-    public static long[] thresholdsMs(Context c) {
+    /** Batas harian per aplikasi, dalam menit. Kunci = nama paket. */
+    public static Map<String, Integer> limits(Context c) {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        try {
+            JSONObject o = new JSONObject(p(c).getString("limits", "{}"));
+            Iterator<String> it = o.keys();
+            while (it.hasNext()) { String k = it.next(); m.put(k, o.getInt(k)); }
+        } catch (Exception ignored) { }
+        return m;
+    }
+    public static void setLimits(Context c, Map<String, Integer> m) { p(c).edit().putString("limits", new JSONObject(m).toString()).apply(); }
+
+    /** Ambang pemakaian tanpa jeda untuk tingkat 1, 2, 3. */
+    public static long[] tiersMs(Context c) {
         if (demo(c)) return new long[]{60_000L, 120_000L, 180_000L};
         return new long[]{40 * 60_000L, 55 * 60_000L, 70 * 60_000L};
     }
 
-    public static void inc(Context c, String key) {
-        String day = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
+    // ---------- statistik harian ----------
+    public static void inc(Context c, String key) { inc(c, key, 1); }
+    public static void inc(Context c, String key, int by) {
         SharedPreferences sp = p(c);
-        if (!day.equals(sp.getString("statDay", ""))) {
-            sp.edit().putString("statDay", day).putInt("nudge", 0).putInt("pause", 0).putInt("lock", 0).putInt("breath", 0).apply();
-        }
-        sp.edit().putInt(key, sp.getInt(key, 0) + 1).apply();
+        String k = "d" + today() + "_" + key;
+        sp.edit().putInt(k, sp.getInt(k, 0) + by).apply();
+    }
+    public static int stat(Context c, String key) { return p(c).getInt("d" + today() + "_" + key, 0); }
+
+    // ---------- XP & quest ----------
+    public static int xp(Context c) { return p(c).getInt("xp", 0); }
+    public static void addXp(Context c, int v) { p(c).edit().putInt("xp", xp(c) + v).apply(); }
+    public static int level(Context c) { return 1 + xp(c) / 250; }
+    public static String rank(int lvl) {
+        String[] r = {"Focus Starter", "Focus Learner", "Focus Explorer", "Focus Artisan", "Focus Guardian", "Focus Mentor"};
+        return r[Math.min(lvl - 1, r.length - 1)];
+    }
+    public static boolean claimed(Context c, String q) { return p(c).getBoolean("q" + today() + "_" + q, false); }
+    public static void claim(Context c, String q, int xp) { p(c).edit().putBoolean("q" + today() + "_" + q, true).apply(); addXp(c, xp); }
+
+    // ---------- pola pikir ----------
+    public static void mindsetAnswer(Context c, boolean growth) {
+        p(c).edit().putInt(growth ? "mGrowth" : "mFixed", p(c).getInt(growth ? "mGrowth" : "mFixed", 0) + 1).apply();
+    }
+    public static int mGrowth(Context c) { return p(c).getInt("mGrowth", 0); }
+    public static int mFixed(Context c) { return p(c).getInt("mFixed", 0); }
+
+    // ---------- jurnal ----------
+    public static JSONArray journal(Context c) {
+        try { return new JSONArray(p(c).getString("journal", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+    public static void addJournal(Context c, String mood, String text, GrowthMindset.Result r) {
+        try {
+            JSONArray a = journal(c);
+            JSONObject o = new JSONObject();
+            o.put("t", new SimpleDateFormat("d MMM, HH:mm", new Locale("id")).format(new Date()));
+            o.put("day", today());
+            o.put("mood", mood);
+            o.put("text", text);
+            o.put("score", r.score);
+            o.put("label", r.label);
+            a.put(o);
+            while (a.length() > 60) a.remove(0);
+            p(c).edit().putString("journal", a.toString()).apply();
+        } catch (Exception ignored) { }
     }
 
-    public static int stat(Context c, String key) {
-        String day = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
-        if (!day.equals(p(c).getString("statDay", ""))) return 0;
-        return p(c).getInt(key, 0);
-    }
-
+    // ---------- log ----------
     public static void log(Context c, String msg) {
         String t = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
-        String old = p(c).getString("log", "");
-        String all = t + "  " + msg + "\n" + old;
-        if (all.length() > 4000) all = all.substring(0, 4000);
+        String all = t + "  " + msg + "\n" + p(c).getString("log", "");
+        if (all.length() > 5000) all = all.substring(0, 5000);
         p(c).edit().putString("log", all).apply();
     }
-
     public static String logText(Context c) { return p(c).getString("log", ""); }
 }

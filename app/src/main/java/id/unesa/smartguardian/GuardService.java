@@ -19,288 +19,499 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
-import android.provider.Settings;
+import android.text.InputType;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * Mesin intervensi bertingkat Smart Guardian.
- * Pemicu utama: pemakaian aplikasi pilihan tanpa jeda (pola penggunaan).
- * Tingkat 1 nudge, tingkat 2 tawaran alternatif, tingkat 3 jeda yang sudah disepakati.
+ * Mesin penjaga Smart Guardian.
+ *
+ * - Memantau aplikasi yang sedang dibuka (UsageEvents).
+ * - Aturan pemakaian: tiap aplikasi punya batas harian yang disepakati. Jika habis,
+ *   aplikasi diblokir sampai besok dengan kartu di TENGAH layar.
+ * - Intervensi bertingkat untuk pemakaian tanpa jeda: Tingkat 1 (pengingat),
+ *   Tingkat 2 (pilihan alihan), Tingkat 3 (jeda paksa beberapa menit).
+ * - Setiap kartu memuat pertanyaan growth mindset yang harus dijawab dulu,
+ *   lalu mengarahkan ke ruang meditasi.
  */
 public class GuardService extends Service {
 
-    private static final String CH_RUN = "sg_run", CH_NUDGE = "sg_nudge";
-    private static final long TICK = 2000L, RESET_GAP = 120_000L;
+    private static final long TICK = 1500L;
+    private static final long REFRESH = 30_000L;
+    private static final long EMERGENCY_MS = 5 * 60_000L;
+
+    private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4;
 
     private final Handler h = new Handler(Looper.getMainLooper());
-    private UsageStatsManager usm;
     private WindowManager wm;
+    private View overlay;
+    private int overlayKind = K_NONE;
+    private String overlayPkg = null;
+    private TextView countdown;
+
     private String fg = null;
-    private long lastQuery = 0, lastTick = 0, contMs = 0, lastDistract = 0, lockUntil = 0;
-    private int level = 0;
-    private View card, block;
-    private TextView blockTimer;
+    private long lastQuery = 0, lastTick = 0, lastRefresh = 0, lastNotif = 0, lastLimitedSeen = 0;
+    private long contMs = 0;
+    private int tierShown = 0;
+    private long pauseUntil = 0;
+    private String day = Store.today();
+    private final Map<String, Long> used = new HashMap<>();
+    private final Map<String, Long> emergencyUntil = new HashMap<>();
+    private final Map<String, Boolean> lockCounted = new HashMap<>();
+
+    private final Runnable loop = new Runnable() {
+        @Override public void run() {
+            try { tick(); } catch (Exception e) { Store.log(GuardService.this, "Galat penjaga: " + e.getMessage()); }
+            h.postDelayed(this, TICK);
+        }
+    };
+
+    @Override public IBinder onBind(Intent i) { return null; }
 
     @Override
     public void onCreate() {
         super.onCreate();
-        usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
-        wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CH_RUN, "Penjaga aktif", NotificationManager.IMPORTANCE_MIN));
-        NotificationChannel nudge = new NotificationChannel(CH_NUDGE, "Nudge Smart Guardian", NotificationManager.IMPORTANCE_HIGH);
-        nudge.enableVibration(true);
-        nm.createNotificationChannel(nudge);
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        channels();
+        Notification n = runningNotif("Penjaga aktif", "Memantau aplikasi sesuai aturan pemakaian yang disepakati.");
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else startForeground(1, n);
+        lastQuery = System.currentTimeMillis() - 10 * 60_000L;
+        lastTick = System.currentTimeMillis();
+        Store.log(this, "Penjaga dinyalakan (" + Store.limits(this).size() + " aplikasi dibatasi)");
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        Notification n = new Notification.Builder(this, CH_RUN)
-                .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
-                .setContentTitle("Smart Guardian aktif")
-                .setContentText("Memantau aplikasi yang kamu pilih. Data tetap di ponsel.")
-                .setContentIntent(openApp())
-                .setOngoing(true)
-                .build();
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(1, n);
-        }
-        lastQuery = System.currentTimeMillis() - 60_000L;
-        lastTick = System.currentTimeMillis();
         h.removeCallbacks(loop);
         h.post(loop);
         return START_STICKY;
     }
 
-    private final Runnable loop = new Runnable() {
-        @Override
-        public void run() {
-            try { step(); } catch (Exception ignored) { }
-            h.postDelayed(this, TICK);
-        }
-    };
+    @Override
+    public void onDestroy() {
+        h.removeCallbacksAndMessages(null);
+        hide();
+        super.onDestroy();
+    }
 
-    private void step() {
+    // ------------------------------------------------------------------ loop
+
+    private void tick() {
+        if (!Store.enabled(this)) { hide(); stopSelf(); return; }
         long now = System.currentTimeMillis();
-        long dt = Math.min(now - lastTick, 10_000L);
+        long dt = Math.min(5000L, Math.max(0L, now - lastTick));
         lastTick = now;
-        updateForeground(now);
 
-        PowerManager pmgr = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        boolean screenOn = pmgr.isInteractive();
-        Set<String> blocked = Store.blocked(this);
-        boolean distracting = screenOn && fg != null && blocked.contains(fg);
+        String d = Store.today();
+        if (!d.equals(day)) { day = d; used.clear(); emergencyUntil.clear(); lockCounted.clear(); contMs = 0; tierShown = 0; lastRefresh = 0; }
 
-        // Tingkat 3 sedang berlaku
-        if (lockUntil > now) {
-            if (distracting) showBlock(now); else hideBlock();
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        boolean interactive = pm == null || pm.isInteractive();
+        if (!interactive) {
+            if (overlayKind != K_PAUSE && overlayKind != K_LIMIT) hide();
+            resetIfIdle(now);
             return;
-        } else if (level == 3) {
-            hideBlock();
-            level = 0;
-            contMs = 0;
-            Store.log(this, "Jeda selesai. Hitungan pemakaian di-reset.");
         }
 
-        if (distracting) {
-            contMs += dt;
-            lastDistract = now;
-        } else if (now - lastDistract > RESET_GAP && contMs > 0) {
-            if (level > 0) Store.log(this, "Pengguna berhenti sendiri. Tingkat kembali ke 0.");
-            contMs = 0;
-            level = 0;
-            hideCard();
+        updateForeground(now);
+        Map<String, Integer> limits = Store.limits(this);
+        if (now - lastRefresh > REFRESH) {
+            lastRefresh = now;
+            used.clear();
+            used.putAll(Usage.today(this));
+        }
+        if (now - lastNotif > 60_000L) { lastNotif = now; refreshNotif(limits); }
+
+        // Masa jeda selesai
+        if (pauseUntil > 0 && now >= pauseUntil) {
+            pauseUntil = 0; contMs = 0; tierShown = 0;
+            if (overlayKind == K_PAUSE) hide();
+            Store.log(this, "Jeda selesai");
         }
 
-        long[] th = Store.thresholdsMs(this);
-        if (!distracting) return;
-        if (contMs >= th[2] && level < 3) {
-            level = 3;
-            lockUntil = now + Store.pauseMin(this) * 60_000L;
-            hideCard();
-            Store.inc(this, "lock");
-            Store.log(this, "Tingkat 3: " + label(fg) + " dipakai " + contMs / 60000 + " mnt. Jeda " + Store.pauseMin(this) + " mnt sesuai kesepakatan.");
-            showBlock(now);
-        } else if (contMs >= th[1] && level < 2) {
-            level = 2;
-            Store.log(this, "Tingkat 2: nudge dilewati, tawarkan alternatif.");
-            showCard();
-        } else if (contMs >= th[0] && level < 1) {
-            level = 1;
+        boolean limited = fg != null && limits.containsKey(fg) && limits.get(fg) > 0;
+        if (!limited) {
+            // Pengguna meninggalkan aplikasi yang dibatasi → kartu disembunyikan.
+            if (overlay != null) hide();
+            resetIfIdle(now);
+            return;
+        }
+        lastLimitedSeen = now;
+
+        Long em = emergencyUntil.get(fg);
+        if (em != null && now < em) { if (overlay != null) hide(); return; }
+
+        long limitMs = limits.get(fg) * 60_000L;
+        long u = used.containsKey(fg) ? used.get(fg) : 0L;
+
+        // 1) Aturan pemakaian harian
+        if (u >= limitMs) {
+            if (overlayKind != K_LIMIT || !fg.equals(overlayPkg)) showLimit(fg, limits.get(fg), u);
+            else updateCountdown(now);
+            return;
+        }
+        // 2) Sedang dalam jeda paksa (Tingkat 3)
+        if (pauseUntil > now) {
+            if (overlayKind != K_PAUSE) showPause(fg);
+            else updateCountdown(now);
+            return;
+        }
+        if (overlayKind == K_LIMIT || overlayKind == K_PAUSE) hide();
+        if (overlay != null) return; // kartu tingkat 1/2 masih terbuka
+
+        // 3) Pemakaian berjalan
+        used.put(fg, u + dt);
+        contMs += dt;
+        long[] t = Store.tiersMs(this);
+        if (contMs >= t[2] && tierShown < 3) {
+            tierShown = 3;
+            pauseUntil = now + Store.pauseMin(this) * 60_000L;
+            Store.inc(this, "pause");
+            Store.log(this, "Tingkat 3: jeda " + Store.pauseMin(this) + " mnt di " + Usage.label(this, fg));
+            showPause(fg);
+        } else if (contMs >= t[1] && tierShown < 2) {
+            tierShown = 2;
             Store.inc(this, "nudge");
-            Store.log(this, "Tingkat 1: nudge setelah " + contMs / 60000 + " mnt di " + label(fg) + ".");
-            nudge();
+            Store.log(this, "Tingkat 2: pilihan alihan di " + Usage.label(this, fg));
+            showTier(fg, 2, limitMs - u);
+        } else if (contMs >= t[0] && tierShown < 1) {
+            tierShown = 1;
+            Store.inc(this, "nudge");
+            Store.log(this, "Tingkat 1: pengingat di " + Usage.label(this, fg));
+            showTier(fg, 1, limitMs - u);
         }
+    }
+
+    private void resetIfIdle(long now) {
+        long gap = Store.demo(this) ? 30_000L : 120_000L;
+        if (lastLimitedSeen > 0 && now - lastLimitedSeen > gap && pauseUntil == 0) { contMs = 0; tierShown = 0; }
     }
 
     private void updateForeground(long now) {
+        UsageStatsManager usm = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
+        if (usm == null) return;
         UsageEvents ev = usm.queryEvents(lastQuery, now);
         UsageEvents.Event e = new UsageEvents.Event();
+        String last = null;
         while (ev.hasNextEvent()) {
             ev.getNextEvent(e);
-            if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) fg = e.getPackageName();
+            if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) last = e.getPackageName();
         }
-        lastQuery = now - 1000L;
+        lastQuery = now;
+        if (last != null) fg = last;
+        if (getPackageName().equals(fg)) fg = getPackageName();
     }
 
-    private String label(String pkg) {
-        try {
-            return String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)));
-        } catch (Exception e) {
-            return pkg;
+    // ------------------------------------------------------------------ kartu tengah
+
+    private void showTier(String pkg, int level, long leftMs) {
+        LinearLayout card = baseCard(level == 1 ? "🌱" : "🧭",
+                level == 1 ? "Waktunya jeda sejenak" : "Kamu sudah cukup lama di sini",
+                "Kamu memakai " + Usage.label(this, pkg) + " " + Ui.mins(contMs) + " tanpa jeda. Sisa batas harian: " + Ui.mins(Math.max(0, leftMs)) + ".");
+        List<Button> acts = new ArrayList<>();
+        Button med = Ui.button(this, "Masuk ruang meditasi", true);
+        med.setOnClickListener(v -> { contMs = 0; tierShown = 0; hide(); MeditationActivity.open(this, true); });
+        acts.add(med);
+        if (level == 2) {
+            Button task = Ui.button(this, "Kembali ke tugas", false);
+            task.setOnClickListener(v -> { contMs = 0; tierShown = 0; hide(); goHome(); });
+            acts.add(task);
+            Button jr = Ui.button(this, "Tulis jurnal singkat", false);
+            jr.setOnClickListener(v -> { hide(); startActivity(new Intent(this, JournalActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); });
+            acts.add(jr);
         }
+        Button later = Ui.button(this, level == 1 ? "Lanjut sebentar" : "Nanti saja", false);
+        later.setOnClickListener(v -> hide());
+        acts.add(later);
+        addQuestion(card, acts);
+        for (Button b : acts) card.addView(b);
+        show(card, level == 1 ? K_T1 : K_T2, pkg);
     }
 
-    // ---------- Tingkat 1 ----------
-    private void nudge() {
-        Notification n = new Notification.Builder(this, CH_NUDGE)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("Mau ambil napas sebentar?")
-                .setContentText("Kamu sudah " + contMs / 60000 + " menit tanpa jeda. Keputusan tetap di tanganmu.")
-                .setContentIntent(PendingIntent.getActivity(this, 2, new Intent(this, BreathActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE))
-                .setAutoCancel(true)
-                .build();
-        getSystemService(NotificationManager.class).notify(2, n);
-        vibrate(new long[]{0, 120, 120, 120});
-    }
-
-    private void vibrate(long[] pattern) {
-        Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createWaveform(pattern, -1));
-    }
-
-    // ---------- Tingkat 2 ----------
-    private void showCard() {
-        if (card != null || !Settings.canDrawOverlays(this)) return;
-        LinearLayout l = Ui.column(this);
-        l.setBackground(Ui.round(Color.WHITE, Ui.dp(this, 24)));
-        int p = Ui.dp(this, 18);
-        l.setPadding(p, p, p, p);
-        l.setElevation(Ui.dp(this, 12));
-        l.addView(Ui.text(this, "Mau ganti ritme sebentar?", 19, Ui.NAVY, true));
-        l.addView(Ui.text(this, "Kamu sudah " + contMs / 60000 + " menit di " + label(fg) + ". Pilih yang paling cocok.", 14, Ui.MUTED, false));
-        Button calm = Ui.button(this, "Jeda napas 1 menit", true);
-        calm.setOnClickListener(v -> {
-            accepted("jeda napas");
-            startActivity(new Intent(this, BreathActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        });
-        Button focus = Ui.button(this, "Kembali ke tugas (ke layar utama)", false);
-        focus.setOnClickListener(v -> { accepted("kembali ke tugas"); goHome(); });
-        Button later = Ui.button(this, "Nanti saja", false);
-        later.setOnClickListener(v -> { Store.log(this, "Tingkat 2: pengguna memilih nanti. Otonomi dihargai."); hideCard(); });
-        l.addView(calm);
-        l.addView(focus);
-        l.addView(later);
-
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-                PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.BOTTOM;
-        lp.x = 0;
-        lp.y = Ui.dp(this, 24);
-        lp.horizontalMargin = 0.04f;
-        card = l;
-        wm.addView(card, lp);
-        vibrate(new long[]{0, 200});
-    }
-
-    private void accepted(String what) {
-        Store.inc(this, "pause");
-        Store.log(this, "Tingkat 2: pengguna memilih " + what + ".");
-        contMs = 0;
-        level = 0;
-        hideCard();
-    }
-
-    private void hideCard() {
-        if (card != null) { try { wm.removeView(card); } catch (Exception ignored) { } card = null; }
-    }
-
-    // ---------- Tingkat 3 ----------
-    private void showBlock(long now) {
-        if (!Settings.canDrawOverlays(this)) { goHome(); return; }
-        long left = Math.max(0, (lockUntil - now) / 1000);
-        String t = String.format(java.util.Locale.US, "%d:%02d", left / 60, left % 60);
-        if (block != null) { blockTimer.setText(t); return; }
-
-        LinearLayout l = Ui.column(this);
-        l.setGravity(Gravity.CENTER);
-        l.setBackground(Ui.gradient(this));
-        int p = Ui.dp(this, 28);
-        l.setPadding(p, p, p, p);
-        TextView tag = Ui.text(this, "JEDA YANG SUDAH KAMU SEPAKATI", 12, Color.parseColor("#BAE6FD"), true);
-        tag.setGravity(Gravity.CENTER);
-        l.addView(tag);
-        TextView title = Ui.text(this, "Saatnya rehat sejenak", 26, Color.WHITE, true);
-        title.setGravity(Gravity.CENTER);
-        l.addView(title);
-        blockTimer = Ui.text(this, t, 56, Color.WHITE, true);
-        blockTimer.setGravity(Gravity.CENTER);
-        l.addView(blockTimer);
-        TextView sub = Ui.text(this, label(fg) + " dijeda sampai waktu habis. Telepon, pesan, dan aplikasi lain tetap bisa dipakai.", 14, Color.parseColor("#DBEAFE"), false);
-        sub.setGravity(Gravity.CENTER);
-        l.addView(sub);
-        Button breath = Ui.button(this, "Latihan napas", true);
-        breath.setBackground(Ui.round(Color.WHITE, Ui.dp(this, 16)));
-        breath.setTextColor(Ui.BLUE);
-        breath.setOnClickListener(v -> { hideBlock(); startActivity(new Intent(this, BreathActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); });
+    private void showPause(String pkg) {
+        LinearLayout card = baseCard("⏸", "Jeda " + Store.pauseMin(this) + " menit dulu",
+                "Sesuai kesepakatan, setelah pemakaian panjang tanpa henti " + Usage.label(this, pkg) + " dijeda sementara. Gunakan waktu ini untuk bernapas.");
+        countdown = Ui.text(this, "", 30, Ui.BLUE, true);
+        countdown.setGravity(Gravity.CENTER);
+        card.addView(countdown);
+        updateCountdown(System.currentTimeMillis());
+        List<Button> acts = new ArrayList<>();
+        Button med = Ui.button(this, "Masuk ruang meditasi", true);
+        med.setOnClickListener(v -> { hide(); MeditationActivity.open(this, true); });
+        acts.add(med);
         Button home = Ui.button(this, "Ke layar utama", false);
-        home.setOnClickListener(v -> { hideBlock(); goHome(); });
-        Button sos = Ui.button(this, "Buka darurat (tahan lama)", false);
-        sos.setAlpha(0.8f);
-        sos.setOnClickListener(v -> sos.setText("Tahan tombol ini untuk membuka"));
-        sos.setOnLongClickListener(v -> {
-            lockUntil = 0;
-            level = 0;
-            contMs = 0;
-            Store.log(this, "Jeda dibuka darurat oleh pengguna.");
-            hideBlock();
-            return true;
+        home.setOnClickListener(v -> { hide(); goHome(); });
+        acts.add(home);
+        addQuestion(card, acts);
+        for (Button b : acts) card.addView(b);
+        addEmergency(card, pkg);
+        show(card, K_PAUSE, pkg);
+    }
+
+    private void showLimit(String pkg, int limitMin, long usedMs) {
+        if (!Boolean.TRUE.equals(lockCounted.get(pkg))) {
+            lockCounted.put(pkg, true);
+            Store.inc(this, "lock");
+            Store.log(this, "Batas harian " + Usage.label(this, pkg) + " (" + limitMin + " mnt) tercapai → diblokir");
+        }
+        LinearLayout card = baseCard("🔒", "Batas harian tercapai",
+                Usage.label(this, pkg) + " sudah dipakai " + Ui.mins(usedMs) + " hari ini. Batas yang kalian sepakati: " + limitMin + " menit"
+                        + (Store.agreedBy(this).isEmpty() ? "." : " (disepakati oleh " + Store.agreedBy(this) + ")."));
+        countdown = Ui.text(this, "", 15, Ui.MUTED, true);
+        countdown.setGravity(Gravity.CENTER);
+        card.addView(countdown);
+        updateCountdown(System.currentTimeMillis());
+        List<Button> acts = new ArrayList<>();
+        Button med = Ui.button(this, "Masuk ruang meditasi", true);
+        med.setOnClickListener(v -> { hide(); MeditationActivity.open(this, true); });
+        acts.add(med);
+        Button home = Ui.button(this, "Ke layar utama", false);
+        home.setOnClickListener(v -> { hide(); goHome(); });
+        acts.add(home);
+        addQuestion(card, acts);
+        for (Button b : acts) card.addView(b);
+        addEmergency(card, pkg);
+        show(card, K_LIMIT, pkg);
+    }
+
+    private void updateCountdown(long now) {
+        if (countdown == null) return;
+        if (overlayKind == K_PAUSE || (overlay == null && pauseUntil > now)) {
+            long s = Math.max(0, (pauseUntil - now) / 1000);
+            countdown.setText(String.format(java.util.Locale.US, "%02d:%02d", s / 60, s % 60));
+        } else {
+            Calendar c = Calendar.getInstance();
+            c.add(Calendar.DAY_OF_YEAR, 1);
+            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0);
+            long m = (c.getTimeInMillis() - now) / 60000;
+            countdown.setText("Terbuka lagi dalam " + (m / 60) + " jam " + (m % 60) + " menit (besok 00.00)");
+        }
+    }
+
+    /** Kartu putih di tengah layar dengan ikon, judul dan keterangan. */
+    private LinearLayout baseCard(String icon, String title, String sub) {
+        LinearLayout card = Ui.column(this);
+        card.setBackground(Ui.round(Color.WHITE, Ui.dp(this, 26)));
+        card.setElevation(Ui.dp(this, 12));
+        int p = Ui.dp(this, 22);
+        card.setPadding(p, p, p, p);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        TextView ic = Ui.text(this, icon, 30, Color.WHITE, false);
+        ic.setGravity(Gravity.CENTER);
+        ic.setBackground(Ui.gradient(this, 40));
+        int s = Ui.dp(this, 68);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        ic.setLayoutParams(lp);
+        card.addView(ic);
+
+        TextView brand = Ui.text(this, "SMART GUARDIAN", 11, Ui.BLUE, true);
+        brand.setGravity(Gravity.CENTER);
+        brand.setLetterSpacing(0.15f);
+        brand.setPadding(0, Ui.dp(this, 10), 0, 0);
+        card.addView(brand);
+        TextView t = Ui.text(this, title, 22, Ui.NAVY, true);
+        t.setGravity(Gravity.CENTER);
+        card.addView(t);
+        TextView st = Ui.text(this, sub, 14, Ui.MUTED, false);
+        st.setGravity(Gravity.CENTER);
+        st.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 4));
+        card.addView(st);
+        return card;
+    }
+
+    /** Pertanyaan growth mindset: tombol aksi baru aktif setelah dijawab. */
+    private void addQuestion(LinearLayout card, List<Button> acts) {
+        String[] q = GrowthMindset.randomQuestion();
+        LinearLayout box = Ui.column(this);
+        box.setBackground(Ui.round(Ui.SOFT, Ui.dp(this, 18)));
+        int p = Ui.dp(this, 14);
+        box.setPadding(p, p, p, p);
+        box.setLayoutParams(Ui.fullW(this, 12));
+        box.addView(Ui.text(this, "PERTANYAAN GROWTH MINDSET", 11, Ui.BLUE, true));
+        box.addView(Ui.text(this, q[0], 15.5f, Ui.NAVY, true));
+        TextView fb = Ui.text(this, "Jawab dulu untuk melanjutkan.", 13, Ui.MUTED, false);
+        fb.setPadding(0, Ui.dp(this, 8), 0, 0);
+
+        List<Integer> order = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) order.add(i);
+        Collections.shuffle(order);
+        List<LinearLayout> opts = new ArrayList<>();
+        for (int idx : order) {
+            LinearLayout o = Ui.option(this, q[idx], null, false);
+            final int fi = idx;
+            o.setOnClickListener(v -> {
+                boolean growth = fi == 1;
+                Store.mindsetAnswer(this, growth);
+                for (LinearLayout x : opts) x.setClickable(false);
+                o.setBackground(Ui.stroke(this, growth ? Color.parseColor("#ECFDF3") : Color.parseColor("#FFF7ED"), growth ? Ui.OK : Ui.AMBER));
+                fb.setText(growth
+                        ? "✓ " + GrowthMindset.GROWTH_FEEDBACK[(int) (Math.random() * GrowthMindset.GROWTH_FEEDBACK.length)]
+                        : "Pola pikir yang lebih bertumbuh: \"" + q[1] + "\". " + GrowthMindset.FIXED_FEEDBACK);
+                fb.setTextColor(growth ? Ui.OK : Ui.AMBER);
+                for (Button b : acts) { b.setEnabled(true); b.setAlpha(1f); }
+                Store.addXp(this, growth ? 10 : 4);
+            });
+            opts.add(o);
+            box.addView(o);
+        }
+        box.addView(fb);
+        card.addView(box);
+        for (Button b : acts) { b.setEnabled(false); b.setAlpha(0.45f); }
+    }
+
+    /** Buka darurat: PIN pendamping jika ada, jika tidak tekan lama. */
+    private void addEmergency(LinearLayout card, String pkg) {
+        String pin = Store.pin(this);
+        TextView link = Ui.text(this, pin.isEmpty() ? "Buka darurat 5 menit (tekan lama)" : "Buka darurat dengan PIN pendamping", 13, Ui.MUTED, true);
+        link.setGravity(Gravity.CENTER);
+        link.setPadding(0, Ui.dp(this, 14), 0, 0);
+        card.addView(link);
+        if (pin.isEmpty()) {
+            link.setOnLongClickListener(v -> { emergency(pkg); return true; });
+            link.setOnClickListener(v -> Toast.makeText(this, "Tekan lama untuk membuka darurat", Toast.LENGTH_SHORT).show());
+            return;
+        }
+        link.setOnClickListener(v -> {
+            link.setVisibility(View.GONE);
+            LinearLayout r = Ui.row(this);
+            r.setLayoutParams(Ui.fullW(this, 10));
+            EditText et = new EditText(this);
+            et.setHint("PIN");
+            et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            et.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            Button ok = Ui.button(this, "Buka", true);
+            ok.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            ok.setOnClickListener(x -> {
+                if (pin.equals(et.getText().toString().trim())) emergency(pkg);
+                else { et.setText(""); et.setError("PIN salah"); }
+            });
+            r.addView(et);
+            r.addView(ok);
+            card.addView(r);
+            et.requestFocus();
         });
-        l.addView(breath);
-        l.addView(home);
-        l.addView(sos);
+    }
+
+    private void emergency(String pkg) {
+        emergencyUntil.put(pkg, System.currentTimeMillis() + EMERGENCY_MS);
+        Store.log(this, "Buka darurat 5 mnt: " + Usage.label(this, pkg));
+        hide();
+    }
+
+    private void show(LinearLayout card, int kind, String pkg) {
+        hide();
+        FrameLayout root = new FrameLayout(this) {
+            @Override public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) return true; // tombol kembali tidak menutup kartu
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        root.setBackgroundColor(Color.parseColor("#D90B1F4D"));
+        root.setClickable(true);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        FrameLayout center = new FrameLayout(this);
+        int m = Ui.dp(this, 20);
+        center.setPadding(m, m, m, m);
+        int w = Math.min(getResources().getDisplayMetrics().widthPixels - 2 * m, Ui.dp(this, 420));
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(w, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        center.addView(card, clp);
+        sv.addView(center, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(sv, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.OPAQUE);
-        block = l;
-        wm.addView(block, lp);
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.CENTER;
+        lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+        try {
+            wm.addView(root, lp);
+            overlay = root;
+            overlayKind = kind;
+            overlayPkg = pkg;
+            card.setScaleX(0.9f); card.setScaleY(0.9f); card.setAlpha(0f);
+            card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).start();
+            vibrate();
+        } catch (Exception e) {
+            Store.log(this, "Kartu gagal tampil (izin tampil di atas aplikasi?)");
+        }
     }
 
-    private void hideBlock() {
-        if (block != null) { try { wm.removeView(block); } catch (Exception ignored) { } block = null; blockTimer = null; }
+    private void hide() {
+        if (overlay != null) {
+            try { wm.removeView(overlay); } catch (Exception ignored) { }
+        }
+        overlay = null;
+        overlayKind = K_NONE;
+        overlayPkg = null;
+        countdown = null;
     }
 
     private void goHome() {
         startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
-    private PendingIntent openApp() {
-        return PendingIntent.getActivity(this, 1, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+    private void vibrate() {
+        try {
+            Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE));
+        } catch (Exception ignored) { }
     }
 
-    @Override
-    public void onDestroy() {
-        h.removeCallbacksAndMessages(null);
-        hideCard();
-        hideBlock();
-        super.onDestroy();
+    // ------------------------------------------------------------------ notifikasi latar
+
+    private void channels() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        NotificationChannel ch = new NotificationChannel("sg_run", "Penjaga berjalan", NotificationManager.IMPORTANCE_MIN);
+        ch.setShowBadge(false);
+        nm.createNotificationChannel(ch);
     }
 
-    @Override
-    public IBinder onBind(Intent intent) { return null; }
+    private Notification runningNotif(String title, String text) {
+        PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, "sg_run")
+                .setSmallIcon(R.drawable.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(pi)
+                .setOngoing(true)
+                .build();
+    }
+
+    private void refreshNotif(Map<String, Integer> limits) {
+        int blocked = 0;
+        Set<String> keys = limits.keySet();
+        for (String k : keys) {
+            Long u = used.get(k);
+            if (limits.get(k) > 0 && u != null && u >= limits.get(k) * 60_000L) blocked++;
+        }
+        String text = keys.size() + " aplikasi dibatasi · " + blocked + " terkunci hari ini · "
+                + Store.stat(this, "nudge") + " pengingat · " + Store.stat(this, "pause") + " jeda";
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.notify(1, runningNotif("Smart Guardian menjaga fokusmu", text));
+    }
 }

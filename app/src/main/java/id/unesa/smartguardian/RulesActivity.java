@@ -1,0 +1,191 @@
+package id.unesa.smartguardian;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.text.InputType;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Aturan pemakaian yang disepakati: batas harian per aplikasi, mode intervensi, lama jeda,
+ * PIN orang tua/guru, dan siapa yang menyepakati.
+ */
+public class RulesActivity extends Activity {
+
+    private static final int[] LIMIT_OPTS = {0, 15, 30, 45, 60, 90, 120, 180};
+    private boolean fromOnboarding;
+    private ScrollView sv;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(Ui.NAVY);
+        fromOnboarding = getIntent().getBooleanExtra("onboarding", false);
+        sv = new ScrollView(this);
+        sv.setBackgroundColor(Ui.BG);
+        setContentView(sv);
+        if (!Store.pin(this).isEmpty() && !fromOnboarding) askPin(); else render();
+    }
+
+    private void askPin() {
+        EditText e = new EditText(this);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        e.setHint("PIN 4 angka");
+        new AlertDialog.Builder(this)
+                .setTitle("PIN orang tua / guru")
+                .setMessage("Aturan ini sudah disepakati. Masukkan PIN untuk mengubahnya.")
+                .setView(e)
+                .setCancelable(false)
+                .setPositiveButton("Buka", (d, w) -> { if (e.getText().toString().equals(Store.pin(this))) render(); else { Toast.makeText(this, "PIN salah", Toast.LENGTH_SHORT).show(); finish(); } })
+                .setNegativeButton("Batal", (d, w) -> finish())
+                .show();
+    }
+
+    private void render() {
+        int y = sv.getScrollY();
+        LinearLayout c = Ui.column(this);
+        int p = Ui.dp(this, 20);
+        c.setPadding(p, Ui.dp(this, 24), p, Ui.dp(this, 40));
+        c.addView(Ui.text(this, "Aturan Pemakaian", 26, Ui.NAVY, true));
+        c.addView(Ui.text(this, "Disepakati bersama orang tua atau guru. Aturan yang disepakati lebih mudah dijalankan daripada larangan sepihak.", 14, Ui.MUTED, false));
+
+        // 1. batas harian
+        c.addView(Ui.label(this, "1 · Batas harian per aplikasi"));
+        c.addView(Ui.text(this, "Ketuk aplikasi untuk memilih batas. Jika batas tercapai, aplikasi itu dijeda sampai besok (masih bisa dibuka darurat).", 13, Ui.MUTED, false));
+        Map<String, Integer> lim = Store.limits(this);
+        Map<String, Long> used = Usage.today(this);
+        LinearLayout list = Ui.card(this);
+        PackageManager pm = getPackageManager();
+        Set<String> seen = new HashSet<>();
+        int shown = 0;
+        // aplikasi yang sudah diatur tampil paling atas
+        for (int pass = 0; pass < 2; pass++) {
+            for (ResolveInfo ri : Usage.launcherApps(this)) {
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.equals(getPackageName()) || seen.contains(pkg)) continue;
+                boolean has = lim.containsKey(pkg);
+                if ((pass == 0) != has) continue;
+                seen.add(pkg);
+                shown++;
+                LinearLayout r = Ui.row(this);
+                r.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+                LinearLayout txt = Ui.column(this);
+                txt.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                txt.addView(Ui.text(this, String.valueOf(ri.loadLabel(pm)), 15, Ui.NAVY, has));
+                long u = used.getOrDefault(pkg, 0L);
+                txt.addView(Ui.text(this, "Hari ini: " + Ui.mins(u) + "  ·  " + Usage.category(pkg), 12, Ui.MUTED, false));
+                r.addView(txt);
+                TextView v = Ui.text(this, has ? lim.get(pkg) + " mnt/hari" : "Tanpa batas", 13, has ? Color.WHITE : Ui.BLUE, true);
+                v.setBackground(Ui.round(has ? Ui.BLUE : Ui.SOFT, Ui.dp(this, 14)));
+                v.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
+                r.addView(v);
+                r.setOnClickListener(x -> pickLimit(pkg, String.valueOf(ri.loadLabel(pm))));
+                list.addView(r);
+            }
+        }
+        if (shown == 0) list.addView(Ui.text(this, "Tidak ada aplikasi ditemukan.", 14, Ui.MUTED, false));
+        c.addView(list);
+
+        // 2. intervensi bertingkat
+        c.addView(Ui.label(this, "2 · Intervensi bertingkat"));
+        LinearLayout t = Ui.card(this);
+        long[] tier = Store.tiersMs(this);
+        t.addView(Ui.text(this, "Untuk aplikasi yang diberi batas, saat dipakai terus tanpa jeda:", 13.5f, Ui.MUTED, false));
+        t.addView(Ui.text(this, "Tingkat 1 · Kesadaran (" + tier[0] / 60000 + " mnt): kartu di tengah layar + pertanyaan pola pikir", 14, Ui.NAVY, false));
+        t.addView(Ui.text(this, "Tingkat 2 · Alternatif (" + tier[1] / 60000 + " mnt): ajakan ke ruang meditasi atau kembali ke tugas", 14, Ui.NAVY, false));
+        t.addView(Ui.text(this, "Tingkat 3 · Jeda disepakati (" + tier[2] / 60000 + " mnt): aplikasi dijeda " + Store.pauseMin(this) + " menit", 14, Ui.NAVY, false));
+        Switch sw = new Switch(this);
+        sw.setText("Mode demo untuk presentasi (1, 2, 3 menit)");
+        sw.setTextColor(Ui.NAVY);
+        sw.setChecked(Store.demo(this));
+        sw.setPadding(0, Ui.dp(this, 12), 0, 0);
+        sw.setOnCheckedChangeListener((x, v) -> { Store.setDemo(this, v); render(); });
+        t.addView(sw);
+        t.addView(Ui.text(this, "Lama jeda tingkat 3:", 13, Ui.MUTED, false));
+        LinearLayout pr = Ui.row(this);
+        for (int m : new int[]{1, 5, 10, 15, 30}) {
+            Button bt = Ui.button(this, m + "", Store.pauseMin(this) == m);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(Ui.dp(this, 3), Ui.dp(this, 6), Ui.dp(this, 3), 0);
+            bt.setLayoutParams(lp);
+            bt.setOnClickListener(v -> { Store.setPauseMin(this, m); render(); });
+            pr.addView(bt);
+        }
+        t.addView(pr);
+        c.addView(t);
+
+        // 3. PIN dan kesepakatan
+        c.addView(Ui.label(this, "3 · Kesepakatan"));
+        LinearLayout k = Ui.card(this);
+        k.addView(Ui.text(this, "PIN orang tua / guru (opsional)", 15, Ui.NAVY, true));
+        k.addView(Ui.text(this, "Jika diisi, mengubah aturan dan membuka jeda darurat membutuhkan PIN ini.", 13, Ui.MUTED, false));
+        EditText pin = new EditText(this);
+        pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pin.setHint(Store.pin(this).isEmpty() ? "Kosongkan jika tidak memakai PIN" : "PIN tersimpan (isi untuk mengganti)");
+        k.addView(pin);
+        k.addView(Ui.text(this, "Disepakati oleh", 15, Ui.NAVY, true));
+        EditText who = new EditText(this);
+        who.setHint("Contoh: " + Store.name(this) + " & Ibu");
+        who.setText(Store.agreedBy(this));
+        k.addView(who);
+        if (!Store.agreedAt(this).isEmpty())
+            k.addView(Ui.text(this, "Terakhir disepakati: " + Store.agreedAt(this), 12.5f, Ui.OK, true));
+        c.addView(k);
+
+        Button save = Ui.button(this, "Simpan kesepakatan & aktifkan penjaga", true);
+        save.setOnClickListener(v -> {
+            String ps = pin.getText().toString().trim();
+            if (!ps.isEmpty()) {
+                if (ps.length() < 4) { Toast.makeText(this, "PIN minimal 4 angka", Toast.LENGTH_SHORT).show(); return; }
+                Store.setPin(this, ps);
+            }
+            if (Store.limits(this).isEmpty()) { Toast.makeText(this, "Pilih minimal satu aplikasi dan batas hariannya.", Toast.LENGTH_LONG).show(); return; }
+            boolean first = Store.agreedAt(this).isEmpty();
+            Store.setAgreed(this, who.getText().toString().trim().isEmpty() ? Store.name(this) : who.getText().toString().trim());
+            Store.log(this, "Kesepakatan disimpan: " + Store.limits(this).size() + " aplikasi diberi batas harian, jeda " + Store.pauseMin(this) + " mnt" + (Store.demo(this) ? " (mode demo)" : ""));
+            if (!Perms.all(this)) { Toast.makeText(this, "Lengkapi izin di Profil → Izin agar penjaga bisa bekerja.", Toast.LENGTH_LONG).show(); }
+            else { Store.setEnabled(this, true); startForegroundService(new Intent(this, GuardService.class)); }
+            if (first) Store.addXp(this, 30);
+            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+            finish();
+        });
+        c.addView(save);
+        if (Store.pin(this).length() > 0) {
+            Button rm = Ui.button(this, "Hapus PIN", false);
+            rm.setOnClickListener(v -> { Store.setPin(this, ""); render(); });
+            c.addView(rm);
+        }
+
+        sv.removeAllViews();
+        sv.addView(c);
+        sv.post(() -> sv.scrollTo(0, y));
+    }
+
+    private void pickLimit(String pkg, String label) {
+        String[] items = new String[LIMIT_OPTS.length];
+        for (int i = 0; i < LIMIT_OPTS.length; i++) items[i] = LIMIT_OPTS[i] == 0 ? "Tanpa batas" : LIMIT_OPTS[i] + " menit per hari";
+        new AlertDialog.Builder(this)
+                .setTitle("Batas harian " + label)
+                .setItems(items, (d, w) -> {
+                    Map<String, Integer> m = Store.limits(this);
+                    if (LIMIT_OPTS[w] == 0) m.remove(pkg); else m.put(pkg, LIMIT_OPTS[w]);
+                    Store.setLimits(this, m);
+                    render();
+                })
+                .show();
+    }
+}

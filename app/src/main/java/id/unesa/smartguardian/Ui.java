@@ -1,24 +1,35 @@
 package id.unesa.smartguardian;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Komponen tampilan kecil supaya tidak perlu file layout XML. */
+import java.util.Map;
+
+/** Komponen tampilan supaya aplikasi tidak butuh file layout XML. */
 public final class Ui {
     public static final int NAVY = Color.parseColor("#0B1F4D");
     public static final int BLUE = Color.parseColor("#2563EB");
+    public static final int BLUE_D = Color.parseColor("#1E3A8A");
     public static final int SKY = Color.parseColor("#0EA5E9");
     public static final int BG = Color.parseColor("#F1F6FF");
+    public static final int SOFT = Color.parseColor("#E6EFFF");
     public static final int MUTED = Color.parseColor("#55607A");
     public static final int OK = Color.parseColor("#16A34A");
     public static final int WARN = Color.parseColor("#DC2626");
+    public static final int AMBER = Color.parseColor("#D97706");
 
     private Ui() {}
 
@@ -31,7 +42,15 @@ public final class Ui {
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
+        t.setLineSpacing(0, 1.1f);
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return t;
+    }
+
+    public static TextView label(Context c, String s) {
+        TextView t = text(c, s.toUpperCase(), 11, BLUE, true);
+        t.setLetterSpacing(0.06f);
+        t.setPadding(0, dp(c, 14), 0, dp(c, 4));
         return t;
     }
 
@@ -42,10 +61,22 @@ public final class Ui {
         return g;
     }
 
-    public static GradientDrawable gradient(Context c) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Color.parseColor("#1E3A8A"), BLUE, SKY});
-        g.setCornerRadius(dp(c, 22));
+    public static GradientDrawable stroke(Context c, int fill, int line) {
+        GradientDrawable g = round(fill, dp(c, 16));
+        g.setStroke(dp(c, 1.5f), line);
         return g;
+    }
+
+    public static GradientDrawable gradient(Context c, float radiusDp) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{BLUE_D, BLUE, SKY});
+        g.setCornerRadius(dp(c, radiusDp));
+        return g;
+    }
+
+    public static LinearLayout.LayoutParams fullW(Context c, int topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(c, topDp);
+        return lp;
     }
 
     public static Button button(Context c, String s, boolean primary) {
@@ -53,31 +84,137 @@ public final class Ui {
         b.setText(s);
         b.setAllCaps(false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         b.setTextColor(primary ? Color.WHITE : BLUE);
-        b.setBackground(round(primary ? BLUE : Color.parseColor("#E6EFFF"), dp(c, 16)));
+        b.setBackground(round(primary ? BLUE : SOFT, dp(c, 16)));
+        b.setStateListAnimator(null);
         b.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(c, 8);
-        b.setLayoutParams(lp);
+        b.setLayoutParams(fullW(c, 8));
         return b;
     }
 
     public static LinearLayout card(Context c) {
-        LinearLayout l = new LinearLayout(c);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(round(Color.WHITE, dp(c, 18)));
+        LinearLayout l = column(c);
+        l.setBackground(round(Color.WHITE, dp(c, 20)));
+        l.setElevation(dp(c, 2));
         int p = dp(c, 16);
         l.setPadding(p, p, p, p);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(c, 12);
-        l.setLayoutParams(lp);
+        l.setLayoutParams(fullW(c, 12));
+        return l;
+    }
+
+    public static LinearLayout blueCard(Context c) {
+        LinearLayout l = column(c);
+        l.setBackground(gradient(c, 20));
+        int p = dp(c, 18);
+        l.setPadding(p, p, p, p);
+        l.setLayoutParams(fullW(c, 12));
         return l;
     }
 
     public static LinearLayout column(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setGravity(Gravity.TOP);
         return l;
+    }
+
+    public static LinearLayout row(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    /** Pilihan yang bisa dicentang, dengan judul dan keterangan. */
+    public static LinearLayout option(Context c, String title, String sub, boolean on) {
+        LinearLayout l = column(c);
+        l.setBackground(stroke(c, on ? Color.parseColor("#EFF5FF") : Color.WHITE, on ? BLUE : Color.parseColor("#DCE5F5")));
+        int p = dp(c, 14);
+        l.setPadding(p, p, p, p);
+        l.setLayoutParams(fullW(c, 8));
+        l.addView(text(c, (on ? "✓  " : "") + title, 15, on ? BLUE : NAVY, true));
+        if (sub != null && !sub.isEmpty()) l.addView(text(c, sub, 13, MUTED, false));
+        l.setClickable(true);
+        return l;
+    }
+
+    /** Batang kemajuan sederhana. */
+    public static FrameLayout bar(Context c, float frac, int color) {
+        FrameLayout f = new FrameLayout(c);
+        f.setBackground(round(Color.parseColor("#E3E9F7"), dp(c, 6)));
+        View v = new View(c);
+        v.setBackground(round(color, dp(c, 6)));
+        f.addView(v);
+        f.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(c, 10)));
+        final float fr = Math.max(0.02f, Math.min(1f, frac));
+        f.post(() -> {
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (f.getWidth() * fr), FrameLayout.LayoutParams.MATCH_PARENT);
+            v.setLayoutParams(lp);
+        });
+        return f;
+    }
+
+    public static String mins(long ms) {
+        long m = ms / 60000;
+        return m >= 60 ? (m / 60) + "j " + (m % 60) + "m" : m + " mnt";
+    }
+
+    /** Cincin persentase. */
+    public static class Ring extends View {
+        private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG), fg = new Paint(Paint.ANTI_ALIAS_FLAG), tx = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int value; private final String sub;
+        public Ring(Context c, int value, String sub) {
+            super(c);
+            this.value = value; this.sub = sub;
+            bg.setStyle(Paint.Style.STROKE); bg.setColor(Color.parseColor("#E3E9F7")); bg.setStrokeWidth(dp(c, 10));
+            fg.setStyle(Paint.Style.STROKE); fg.setColor(BLUE); fg.setStrokeWidth(dp(c, 10)); fg.setStrokeCap(Paint.Cap.ROUND);
+            tx.setColor(NAVY); tx.setTextAlign(Paint.Align.CENTER); tx.setFakeBoldText(true);
+        }
+        @Override protected void onDraw(Canvas cv) {
+            float s = Math.min(getWidth(), getHeight()), pad = dp(getContext(), 8);
+            RectF r = new RectF(pad, pad, s - pad, s - pad);
+            cv.drawArc(r, 0, 360, false, bg);
+            cv.drawArc(r, -90, 3.6f * value, false, fg);
+            tx.setTextSize(s * 0.24f); cv.drawText(value + "%", s / 2, s / 2 + s * 0.06f, tx);
+            tx.setTextSize(s * 0.11f); tx.setFakeBoldText(false); tx.setColor(MUTED);
+            cv.drawText(sub, s / 2, s / 2 + s * 0.22f, tx);
+            tx.setFakeBoldText(true); tx.setColor(NAVY);
+        }
+    }
+
+    /** Radar heksagon RIASEC. */
+    public static class Radar extends View {
+        private final Map<String, Integer> sc;
+        private final Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), tx = new Paint(Paint.ANTI_ALIAS_FLAG);
+        public Radar(Context c, Map<String, Integer> sc) {
+            super(c);
+            this.sc = sc;
+            grid.setStyle(Paint.Style.STROKE); grid.setColor(Color.parseColor("#DBE4F6")); grid.setStrokeWidth(dp(c, 1));
+            fill.setColor(Color.argb(70, 37, 99, 235));
+            line.setStyle(Paint.Style.STROKE); line.setColor(BLUE); line.setStrokeWidth(dp(c, 2));
+            tx.setColor(BLUE); tx.setTextAlign(Paint.Align.CENTER); tx.setFakeBoldText(true); tx.setTextSize(dp(c, 13));
+        }
+        @Override protected void onDraw(Canvas cv) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, R = Math.min(cx, cy) - dp(getContext(), 22);
+            String[] k = {"R", "I", "A", "S", "E", "C"};
+            for (float f : new float[]{0.33f, 0.66f, 1f}) cv.drawPath(poly(cx, cy, R, null, f), grid);
+            Path p = poly(cx, cy, R, k, 1f);
+            cv.drawPath(p, fill); cv.drawPath(p, line);
+            for (int i = 0; i < 6; i++) {
+                double a = -Math.PI / 2 + i * Math.PI / 3;
+                cv.drawText(k[i], (float) (cx + Math.cos(a) * (R + dp(getContext(), 13))), (float) (cy + Math.sin(a) * (R + dp(getContext(), 13))) + dp(getContext(), 5), tx);
+            }
+        }
+        private Path poly(float cx, float cy, float R, String[] k, float f) {
+            Path p = new Path();
+            for (int i = 0; i < 6; i++) {
+                double a = -Math.PI / 2 + i * Math.PI / 3;
+                float v = k == null ? f : Math.max(0.08f, sc.get(k[i]) / 100f);
+                float x = (float) (cx + Math.cos(a) * R * v), y = (float) (cy + Math.sin(a) * R * v);
+                if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
+            }
+            p.close();
+            return p;
+        }
     }
 }

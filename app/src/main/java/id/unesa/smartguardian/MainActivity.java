@@ -1,187 +1,385 @@
 package id.unesa.smartguardian;
 
-import android.Manifest;
 import android.app.Activity;
-import android.app.AppOpsManager;
-import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Process;
-import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+/** Aplikasi utama: Beranda, Meditasi, Insights, Quests, Profil. */
 public class MainActivity extends Activity {
 
-    private LinearLayout root;
+    private String tab = "home";
+    private ScrollView content;
+    private LinearLayout nav;
+    private static final String[][] TABS = {{"home", "⌂", "Beranda"}, {"calm", "◎", "Meditasi"}, {"ins", "▥", "Insights"}, {"quest", "★", "Quests"}, {"me", "☺", "Profil"}};
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(Ui.NAVY);
+        if (!Store.onboarded(this)) { startActivity(new Intent(this, OnboardingActivity.class)); finish(); return; }
+        LinearLayout root = Ui.column(this);
+        root.setBackgroundColor(Ui.BG);
+        content = new ScrollView(this);
+        content.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(content);
+        nav = Ui.row(this);
+        nav.setBackgroundColor(Color.WHITE);
+        nav.setElevation(Ui.dp(this, 8));
+        nav.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 10));
+        root.addView(nav);
+        setContentView(root);
+        if (b != null) tab = b.getString("tab", "home");
     }
+
+    @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putString("tab", tab); }
 
     @Override
     protected void onResume() {
         super.onResume();
-        build();
+        if (content == null) return;
+        if (Store.enabled(this) && Perms.all(this)) startForegroundService(new Intent(this, GuardService.class));
+        render();
     }
 
-    private void build() {
-        ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(Ui.BG);
-        root = Ui.column(this);
+    private void render() {
+        nav.removeAllViews();
+        for (String[] t : TABS) {
+            LinearLayout b = Ui.column(this);
+            b.setGravity(Gravity.CENTER);
+            b.setLayoutParams(new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1f));
+            boolean on = t[0].equals(tab);
+            b.addView(Ui.text(this, t[1], 18, on ? Ui.BLUE : Color.parseColor("#7A86A3"), true));
+            b.addView(Ui.text(this, t[2], 11, on ? Ui.BLUE : Color.parseColor("#7A86A3"), on));
+            for (int i = 0; i < b.getChildCount(); i++) ((TextView) b.getChildAt(i)).setGravity(Gravity.CENTER);
+            b.setOnClickListener(v -> { tab = t[0]; render(); content.scrollTo(0, 0); });
+            nav.addView(b);
+        }
+        LinearLayout c = Ui.column(this);
         int p = Ui.dp(this, 18);
-        root.setPadding(p, p, p, Ui.dp(this, 40));
-        sv.addView(root);
-        setContentView(sv);
-
-        // Header
-        LinearLayout hero = Ui.column(this);
-        hero.setBackground(Ui.gradient(this));
-        hero.setPadding(p, p, p, p);
-        hero.addView(Ui.text(this, "Smart Guardian", 26, Color.WHITE, true));
-        hero.addView(Ui.text(this, "Intervensi bertingkat untuk regulasi diri digital", 14, Color.parseColor("#DBEAFE"), false));
-        boolean on = Store.enabled(this) && allGranted();
-        TextView st = Ui.text(this, on ? "● Penjaga aktif" : "○ Penjaga belum aktif", 15, Color.WHITE, true);
-        st.setPadding(0, Ui.dp(this, 10), 0, 0);
-        hero.addView(st);
-        root.addView(hero);
-
-        // Izin
-        LinearLayout perm = Ui.card(this);
-        perm.addView(Ui.text(this, "1. Izin yang dibutuhkan", 17, Ui.NAVY, true));
-        perm.addView(Ui.text(this, "Semua data diolah di ponsel ini. Tidak ada rekam layar, keylogger, atau pengiriman ke server.", 13, Ui.MUTED, false));
-        addPerm(perm, "Akses penggunaan aplikasi", "Untuk tahu aplikasi apa yang sedang dibuka", hasUsage(), v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
-        addPerm(perm, "Tampil di atas aplikasi lain", "Untuk kartu pilihan dan layar jeda", Settings.canDrawOverlays(this), v -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
-        if (Build.VERSION.SDK_INT >= 33) {
-            boolean n = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
-            addPerm(perm, "Notifikasi", "Untuk nudge tingkat 1", n, v -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7));
+        c.setPadding(p, Ui.dp(this, 20), p, Ui.dp(this, 28));
+        switch (tab) {
+            case "calm": calm(c); break;
+            case "ins": insights(c); break;
+            case "quest": quests(c); break;
+            case "me": profile(c); break;
+            default: home(c);
         }
-        root.addView(perm);
+        content.removeAllViews();
+        content.addView(c);
+    }
 
-        // Aplikasi
-        LinearLayout apps = Ui.card(this);
-        apps.addView(Ui.text(this, "2. Aplikasi yang ingin kamu kendalikan", 17, Ui.NAVY, true));
-        int n = Store.blocked(this).size();
-        apps.addView(Ui.text(this, n == 0 ? "Belum ada aplikasi dipilih." : n + " aplikasi dipilih (misalnya TikTok, Instagram, YouTube, game).", 13, Ui.MUTED, false));
-        Button pick = Ui.button(this, "Pilih aplikasi", false);
-        pick.setOnClickListener(v -> startActivity(new Intent(this, AppPickerActivity.class)));
-        apps.addView(pick);
-        root.addView(apps);
+    private TextView title(LinearLayout c, String t, String sub) {
+        TextView h = Ui.text(this, t, 25, Ui.NAVY, true);
+        c.addView(h);
+        if (sub != null) c.addView(Ui.text(this, sub, 14, Ui.MUTED, false));
+        return h;
+    }
 
-        // Kesepakatan
-        LinearLayout rule = Ui.card(this);
-        rule.addView(Ui.text(this, "3. Kesepakatan intervensi", 17, Ui.NAVY, true));
-        boolean demo = Store.demo(this);
-        long[] th = Store.thresholdsMs(this);
-        rule.addView(Ui.text(this,
-                "Tingkat 1 · Kesadaran: nudge lembut setelah " + th[0] / 60000 + " menit pemakaian tanpa jeda\n"
-                        + "Tingkat 2 · Alternatif: tawaran jeda napas atau sesi fokus setelah " + th[1] / 60000 + " menit\n"
-                        + "Tingkat 3 · Jeda disepakati: aplikasi pilihan dijeda " + Store.pauseMin(this) + " menit setelah " + th[2] / 60000 + " menit",
-                13.5f, Ui.NAVY, false));
-        Switch sw = new Switch(this);
-        sw.setText("Mode demo (ambang 1, 2, 3 menit)");
-        sw.setTextColor(Ui.NAVY);
-        sw.setChecked(demo);
-        sw.setPadding(0, Ui.dp(this, 10), 0, 0);
-        sw.setOnCheckedChangeListener((c, v) -> { Store.setDemo(this, v); build(); });
-        rule.addView(sw);
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        for (int m : new int[]{1, 5, 10, 15}) {
-            Button bt = Ui.button(this, m + " mnt", Store.pauseMin(this) == m);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            lp.setMargins(Ui.dp(this, 3), Ui.dp(this, 8), Ui.dp(this, 3), 0);
-            bt.setLayoutParams(lp);
-            bt.setOnClickListener(v -> { Store.setPauseMin(this, m); build(); });
-            row.addView(bt);
+    // ---------------- BERANDA ----------------
+    private void home(LinearLayout c) {
+        int hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        String greet = hr < 11 ? "Selamat pagi" : hr < 15 ? "Selamat siang" : hr < 18 ? "Selamat sore" : "Selamat malam";
+        boolean on = Store.enabled(this) && Perms.all(this);
+        TextView st = Ui.text(this, on ? "●  Penjaga aktif" + (Store.demo(this) ? " · mode demo" : "") : "○  Penjaga belum aktif", 12.5f, on ? Ui.OK : Ui.WARN, true);
+        c.addView(st);
+        title(c, greet + ", " + Store.name(this), "Siap mengendalikan hari digitalmu?");
+
+        Map<String, Long> used = Usage.today(this);
+        Map<String, Integer> lim = Store.limits(this);
+        long ctrl = 0; long limSum = 0;
+        for (Map.Entry<String, Integer> e : lim.entrySet()) { ctrl += used.getOrDefault(e.getKey(), 0L); limSum += e.getValue() * 60000L; }
+        int bal = balance(ctrl, limSum);
+
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.text(this, "Fokusmu hari ini", 16, Ui.NAVY, true));
+        LinearLayout r = Ui.row(this);
+        Ui.Ring ring = new Ui.Ring(this, bal, "seimbang");
+        ring.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 120), Ui.dp(this, 120)));
+        r.addView(ring);
+        LinearLayout tx = Ui.column(this);
+        tx.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        tx.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        tx.addView(Ui.text(this, bal >= 70 ? "Progres bagus!" : bal >= 40 ? "Pelan-pelan saja" : "Saatnya rehat", 16, bal >= 70 ? Ui.OK : bal >= 40 ? Ui.AMBER : Ui.WARN, true));
+        tx.addView(Ui.text(this, limSum > 0 ? "Aplikasi berbatas: " + Ui.mins(ctrl) + " dari " + Ui.mins(limSum) + " yang disepakati." : "Belum ada batas harian. Atur di Aturan Pemakaian.", 13.5f, Ui.MUTED, false));
+        r.addView(tx);
+        card.addView(r);
+        LinearLayout stats = Ui.row(this);
+        stat(stats, Ui.mins(Store.stat(this, "calmSec") * 1000L), "Menit tenang");
+        stat(stats, String.valueOf(Store.stat(this, "pause")), "Jeda diterima");
+        stat(stats, String.valueOf(Store.stat(this, "journal")), "Jurnal");
+        card.addView(stats);
+        c.addView(card);
+
+        LinearLayout clue = Ui.blueCard(this);
+        clue.addView(Ui.text(this, "COMPANION CLUE", 11, Color.parseColor("#BAE6FD"), true));
+        clue.addView(Ui.text(this, companion(used), 15.5f, Color.WHITE, true));
+        c.addView(clue);
+
+        c.addView(Ui.label(this, "Aksi cepat"));
+        Button m = Ui.button(this, "Masuk ruang meditasi", true);
+        m.setOnClickListener(v -> startActivity(new Intent(this, MeditationActivity.class)));
+        c.addView(m);
+        Button j = Ui.button(this, "Tulis jurnal reflektif", false);
+        j.setOnClickListener(v -> startActivity(new Intent(this, JournalActivity.class)));
+        c.addView(j);
+        Button rl = Ui.button(this, "Aturan pemakaian & batas harian", false);
+        rl.setOnClickListener(v -> startActivity(new Intent(this, RulesActivity.class)));
+        c.addView(rl);
+    }
+
+    private int balance(long ctrl, long limSum) {
+        int b = limSum > 0 ? (int) (100 - 60.0 * ctrl / limSum) : 70;
+        b += Store.stat(this, "pause") * 5 + Store.stat(this, "breath") * 5 + Store.stat(this, "journal") * 3 - Store.stat(this, "lock") * 5;
+        return Math.max(5, Math.min(100, b));
+    }
+
+    private String companion(Map<String, Long> used) {
+        Map<String, Integer> lim = Store.limits(this);
+        String worst = null; float frac = 0;
+        for (Map.Entry<String, Integer> e : lim.entrySet()) {
+            float f = used.getOrDefault(e.getKey(), 0L) / (e.getValue() * 60000f);
+            if (f > frac) { frac = f; worst = e.getKey(); }
         }
-        rule.addView(Ui.text(this, "Lama jeda yang disepakati:", 13, Ui.MUTED, false));
-        rule.addView(row);
-        root.addView(rule);
+        if (worst != null && frac >= 0.8f) return Usage.label(this, worst) + " sudah " + Math.round(frac * 100) + "% dari batas harian. Mau simpan sisanya untuk nanti malam?";
+        int g = Store.mGrowth(this), f = Store.mFixed(this);
+        if (g + f > 0) return "Dari " + (g + f) + " refleksimu, " + Math.round(100f * g / (g + f)) + "% menunjukkan pola pikir bertumbuh. Terus pakai kata \"belum\".";
+        return GrowthMindset.MINDSET_CARDS[new Random().nextInt(GrowthMindset.MINDSET_CARDS.length)];
+    }
 
-        // Start / stop
-        Button go = Ui.button(this, on ? "Matikan penjaga" : "Aktifkan penjaga", !on);
-        go.setOnClickListener(v -> {
-            if (!on) {
-                if (!allGranted()) { toastLine("Lengkapi izin di bagian 1 dulu."); return; }
-                if (Store.blocked(this).isEmpty()) { toastLine("Pilih minimal satu aplikasi di bagian 2."); return; }
-                Store.setEnabled(this, true);
-                Intent i = new Intent(this, GuardService.class);
-                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-                Store.log(this, "Penjaga diaktifkan" + (Store.demo(this) ? " (mode demo)" : ""));
-            } else {
-                Store.setEnabled(this, false);
-                stopService(new Intent(this, GuardService.class));
-                Store.log(this, "Penjaga dimatikan oleh pengguna");
+    private void stat(LinearLayout row, String v, String l) {
+        LinearLayout s = Ui.column(this);
+        s.setGravity(Gravity.CENTER);
+        s.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        s.setPadding(0, Ui.dp(this, 12), 0, 0);
+        TextView a = Ui.text(this, v, 18, Ui.NAVY, true); a.setGravity(Gravity.CENTER); s.addView(a);
+        TextView b = Ui.text(this, l, 11.5f, Ui.MUTED, false); b.setGravity(Gravity.CENTER); s.addView(b);
+        row.addView(s);
+    }
+
+    // ---------------- MEDITASI ----------------
+    private void calm(LinearLayout c) {
+        title(c, "Ruang Meditasi", "Active Calm: latihan napas terpandu untuk kembali tenang dan fokus.");
+        for (Object[] md : MeditationActivity.MODES) {
+            int s = (int) md[3];
+            LinearLayout o = Ui.option(this, md[1] + " · " + (s >= 60 ? (s / 60) + " mnt" : s + " dtk"), (String) md[2], false);
+            o.setOnClickListener(v -> startActivity(new Intent(this, MeditationActivity.class).putExtra("mode", (String) md[0])));
+            c.addView(o);
+        }
+        LinearLayout k = Ui.card(this);
+        k.addView(Ui.text(this, "Hari ini", 15, Ui.NAVY, true));
+        k.addView(Ui.text(this, Store.stat(this, "breath") + " sesi · " + Ui.mins(Store.stat(this, "calmSec") * 1000L) + " tenang", 14, Ui.MUTED, false));
+        c.addView(k);
+    }
+
+    // ---------------- INSIGHTS ----------------
+    private void insights(LinearLayout c) {
+        title(c, "Aktivitas Digitalku", "Data asli dari ponselmu hari ini, diolah di perangkat.");
+        if (!Usage.granted(this)) { c.addView(Ui.text(this, "Berikan izin akses penggunaan di Profil → Izin.", 14, Ui.WARN, true)); return; }
+        Map<String, Long> used = Usage.today(this);
+        long total = 0, study = 0, creative = 0, reflex = 0;
+        List<Map.Entry<String, Long>> top = new ArrayList<>();
+        for (Map.Entry<String, Long> e : used.entrySet()) {
+            if (e.getKey().equals(getPackageName()) || e.getKey().contains("launcher")) continue;
+            total += e.getValue();
+            String cat = Usage.category(e.getKey());
+            if (cat.equals("Belajar")) study += e.getValue(); else if (cat.equals("Kreatif")) creative += e.getValue(); else if (cat.equals("Refleks")) reflex += e.getValue();
+            top.add(e);
+        }
+        top.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        LinearLayout g = Ui.row(this);
+        LinearLayout a1 = Ui.card(this); a1.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        a1.addView(Ui.text(this, "WAKTU LAYAR", 11, Ui.MUTED, true)); a1.addView(Ui.text(this, Ui.mins(total), 22, Ui.NAVY, true));
+        LinearLayout a2 = Ui.card(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f); lp.leftMargin = Ui.dp(this, 10); lp.topMargin = Ui.dp(this, 12);
+        a2.setLayoutParams(lp);
+        a2.addView(Ui.text(this, "MEMBUKA HP", 11, Ui.MUTED, true)); a2.addView(Ui.text(this, Usage.pickups(this) + "×", 22, Ui.NAVY, true));
+        g.addView(a1); g.addView(a2);
+        c.addView(g);
+
+        if (Store.stat(this, "nudge") > 0) {
+            LinearLayout n = Ui.card(this);
+            n.setBackground(Ui.stroke(this, Color.parseColor("#FFFBEB"), Color.parseColor("#F59E0B")));
+            n.addView(Ui.text(this, "GENTLE NUDGE HARI INI", 11, Ui.AMBER, true));
+            n.addView(Ui.text(this, Store.stat(this, "nudge") + " pengingat · " + Store.stat(this, "pause") + " jeda diterima · " + Store.stat(this, "lock") + " jeda disepakati", 14, Ui.NAVY, true));
+            c.addView(n);
+        }
+
+        LinearLayout bal = Ui.card(this);
+        bal.addView(Ui.text(this, "Keseimbangan", 16, Ui.NAVY, true));
+        long sum = Math.max(1, study + creative + reflex);
+        bal.addView(Ui.text(this, "Belajar " + Ui.mins(study), 13, Ui.BLUE, true)); bal.addView(Ui.bar(this, study / (float) sum, Ui.BLUE));
+        bal.addView(Ui.text(this, "Kreatif " + Ui.mins(creative), 13, Ui.SKY, true)); bal.addView(Ui.bar(this, creative / (float) sum, Ui.SKY));
+        bal.addView(Ui.text(this, "Refleks (media sosial, video, game) " + Ui.mins(reflex), 13, Ui.AMBER, true)); bal.addView(Ui.bar(this, reflex / (float) sum, Ui.AMBER));
+        c.addView(bal);
+
+        Map<String, Integer> lim = Store.limits(this);
+        if (!lim.isEmpty()) {
+            c.addView(Ui.label(this, "Batas harian yang disepakati"));
+            LinearLayout l = Ui.card(this);
+            for (Map.Entry<String, Integer> e : lim.entrySet()) {
+                long u = used.getOrDefault(e.getKey(), 0L);
+                float f = u / (e.getValue() * 60000f);
+                l.addView(Ui.text(this, Usage.label(this, e.getKey()) + " · " + Ui.mins(u) + " / " + e.getValue() + " mnt", 14, f >= 1 ? Ui.WARN : Ui.NAVY, true));
+                l.addView(Ui.bar(this, f, f >= 1 ? Ui.WARN : f >= 0.8f ? Ui.AMBER : Ui.BLUE));
+                View sp = new View(this); sp.setLayoutParams(new LinearLayout.LayoutParams(1, Ui.dp(this, 10))); l.addView(sp);
             }
-            build();
-        });
-        root.addView(go);
-
-        Button breath = Ui.button(this, "Latihan napas 1 menit (Active Calm)", false);
-        breath.setOnClickListener(v -> startActivity(new Intent(this, BreathActivity.class)));
-        root.addView(breath);
-
-        // Statistik
-        LinearLayout stat = Ui.card(this);
-        stat.addView(Ui.text(this, "Hari ini", 17, Ui.NAVY, true));
-        stat.addView(Ui.text(this,
-                "Nudge: " + Store.stat(this, "nudge") + "   ·   Jeda diterima: " + Store.stat(this, "pause")
-                        + "\nJeda disepakati: " + Store.stat(this, "lock") + "   ·   Latihan napas: " + Store.stat(this, "breath"),
-                14, Ui.NAVY, false));
-        root.addView(stat);
-
-        LinearLayout log = Ui.card(this);
-        log.addView(Ui.text(this, "Log keputusan", 17, Ui.NAVY, true));
-        String lt = Store.logText(this);
-        log.addView(Ui.text(this, lt.isEmpty() ? "Belum ada catatan." : lt, 12.5f, Ui.MUTED, false));
-        root.addView(log);
-
-        root.addView(Ui.text(this, "Prototipe MVP dari artikel Smart Guardian (Briliant, 2026). Versi ini memakai pola penggunaan aplikasi; integrasi smartband belum dipasang.", 11.5f, Ui.MUTED, false));
-    }
-
-    private void addPerm(LinearLayout parent, String title, String sub, boolean ok, View.OnClickListener l) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(0, Ui.dp(this, 10), 0, 0);
-        row.addView(Ui.text(this, (ok ? "✓ " : "✕ ") + title, 15, ok ? Ui.OK : Ui.WARN, true));
-        row.addView(Ui.text(this, sub, 12.5f, Ui.MUTED, false));
-        if (!ok) {
-            Button b = Ui.button(this, "Berikan izin", true);
-            b.setOnClickListener(l);
-            row.addView(b);
+            c.addView(l);
         }
-        parent.addView(row);
+
+        c.addView(Ui.label(this, "Aplikasi terbanyak"));
+        LinearLayout t = Ui.card(this);
+        long mx = top.isEmpty() ? 1 : Math.max(1, top.get(0).getValue());
+        for (int i = 0; i < Math.min(6, top.size()); i++) {
+            t.addView(Ui.text(this, Usage.label(this, top.get(i).getKey()) + " · " + Ui.mins(top.get(i).getValue()), 14, Ui.NAVY, false));
+            t.addView(Ui.bar(this, top.get(i).getValue() / (float) mx, Ui.SKY));
+            View sp = new View(this); sp.setLayoutParams(new LinearLayout.LayoutParams(1, Ui.dp(this, 8))); t.addView(sp);
+        }
+        if (top.isEmpty()) t.addView(Ui.text(this, "Belum ada data hari ini.", 14, Ui.MUTED, false));
+        c.addView(t);
     }
 
-    private void toastLine(String s) {
-        android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show();
+    // ---------------- QUESTS ----------------
+    private void quests(LinearLayout c) {
+        int xp = Store.xp(this), lvl = Store.level(this);
+        LinearLayout rank = Ui.blueCard(this);
+        rank.addView(Ui.text(this, "GUARDIAN RANK · TOTAL " + xp + " XP", 11, Color.parseColor("#BAE6FD"), true));
+        rank.addView(Ui.text(this, "Level " + String.format("%02d", lvl) + " " + Store.rank(lvl), 24, Color.WHITE, true));
+        rank.addView(Ui.text(this, "Berikutnya: " + Store.rank(lvl + 1) + " · " + (xp % 250) + " / 250 XP", 13, Color.parseColor("#DBEAFE"), false));
+        View pad = new View(this); pad.setLayoutParams(new LinearLayout.LayoutParams(1, Ui.dp(this, 8))); rank.addView(pad);
+        rank.addView(Ui.bar(this, (xp % 250) / 250f, Color.WHITE));
+        c.addView(rank);
+        LinearLayout ms = Ui.card(this);
+        ms.addView(Ui.text(this, "Mindset shift", 15, Ui.NAVY, true));
+        ms.addView(Ui.text(this, "“" + GrowthMindset.MINDSET_CARDS[0] + "”", 14, Ui.MUTED, false));
+        c.addView(ms);
+
+        Map<String, Long> used = Usage.today(this);
+        boolean under = !Store.limits(this).isEmpty();
+        for (Map.Entry<String, Integer> e : Store.limits(this).entrySet()) if (used.getOrDefault(e.getKey(), 0L) > e.getValue() * 60000L) under = false;
+        Object[][] Q = {
+                {"calm", "Sesi tenang", "Selesaikan satu latihan di ruang meditasi", 40, Store.stat(this, "breath") >= 1},
+                {"pause", "Mindful pause", "Terima satu ajakan jeda dari Smart Guardian", 40, Store.stat(this, "pause") >= 1},
+                {"journal", "Jurnal bertumbuh", "Tulis satu jurnal refleksi hari ini", 30, Store.stat(this, "journal") >= 1},
+                {"limit", "Patuh kesepakatan", "Semua aplikasi berbatas masih di bawah batas harian", 60, under && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= 18},
+                {"offline", "Offline curiosity quest", Archetype.offlineQuest(Store.riasec(this)), 80, Store.p(this).getBoolean("off" + Store.today(), false)}
+        };
+        c.addView(Ui.label(this, "Misi hari ini"));
+        for (Object[] q : Q) {
+            LinearLayout k = Ui.card(this);
+            LinearLayout r = Ui.row(this);
+            TextView t = Ui.text(this, (String) q[1], 15.5f, Ui.NAVY, true);
+            t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            r.addView(t);
+            r.addView(Ui.text(this, "+" + q[3] + " XP", 13, Ui.BLUE, true));
+            k.addView(r);
+            k.addView(Ui.text(this, (String) q[2], 13.5f, Ui.MUTED, false));
+            String id = (String) q[0];
+            if (Store.claimed(this, id)) k.addView(Ui.text(this, "✓ Diklaim", 14, Ui.OK, true));
+            else if ((boolean) q[4]) {
+                Button b = Ui.button(this, "Klaim +" + q[3] + " XP", true);
+                b.setOnClickListener(v -> { int before = Store.level(this); Store.claim(this, id, (int) q[3]); if (Store.level(this) > before) Store.log(this, "Naik ke level " + Store.level(this)); render(); });
+                k.addView(b);
+            } else if (id.equals("offline")) {
+                Button b = Ui.button(this, "Tandai sudah dilakukan", false);
+                b.setOnClickListener(v -> { Store.p(this).edit().putBoolean("off" + Store.today(), true).apply(); render(); });
+                k.addView(b);
+            } else if (id.equals("limit")) k.addView(Ui.text(this, "Bisa diklaim mulai pukul 18.00 jika masih di bawah batas.", 12.5f, Ui.MUTED, false));
+            c.addView(k);
+        }
+        c.addView(Ui.text(this, "XP diberikan untuk usaha dan strategi, bukan sekadar karena tidak memakai HP.", 12.5f, Ui.MUTED, false));
     }
 
-    private boolean hasUsage() {
-        AppOpsManager ops = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
-        int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getPackageName());
-        return mode == AppOpsManager.MODE_ALLOWED;
-    }
+    // ---------------- PROFIL ----------------
+    private void profile(LinearLayout c) {
+        LinearLayout head = Ui.column(this);
+        head.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView av = Ui.text(this, Store.name(this).substring(0, 1).toUpperCase(), 32, Color.WHITE, true);
+        av.setGravity(Gravity.CENTER);
+        av.setBackground(Ui.gradient(this, 48));
+        av.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 88), Ui.dp(this, 88)));
+        head.addView(av);
+        TextView nm = Ui.text(this, Store.name(this), 24, Ui.NAVY, true); nm.setGravity(Gravity.CENTER); head.addView(nm);
+        TextView rk = Ui.text(this, "Level " + Store.level(this) + " · " + Store.rank(Store.level(this)) + " · " + Store.xp(this) + " XP", 13, Ui.BLUE, true); rk.setGravity(Gravity.CENTER); head.addView(rk);
+        c.addView(head);
 
-    private boolean allGranted() {
-        boolean n = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
-        return hasUsage() && Settings.canDrawOverlays(this) && n;
+        Map<String, Integer> sc = Store.riasec(this);
+        LinearLayout ar = Ui.card(this);
+        ar.addView(Ui.text(this, "Curiosity archetype", 15, Ui.NAVY, true));
+        ar.addView(Ui.text(this, Archetype.of(sc)[0], 18, Ui.BLUE, true));
+        Ui.Radar rd = new Ui.Radar(this, sc);
+        rd.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 220)));
+        ar.addView(rd);
+        c.addView(ar);
+
+        int g = Store.mGrowth(this), f = Store.mFixed(this);
+        LinearLayout mm = Ui.card(this);
+        mm.addView(Ui.text(this, "Perkembangan pola pikir", 15, Ui.NAVY, true));
+        mm.addView(Ui.text(this, g + f == 0 ? "Belum ada data. Jawab pertanyaan refleksi atau tulis jurnal." : g + " jawaban bertumbuh · " + f + " jawaban cenderung tetap", 13.5f, Ui.MUTED, false));
+        if (g + f > 0) mm.addView(Ui.bar(this, g / (float) (g + f), Ui.OK));
+        c.addView(mm);
+
+        JSONArray j = Store.journal(this);
+        LinearLayout jl = Ui.card(this);
+        jl.addView(Ui.text(this, "Jurnal reflektif", 15, Ui.NAVY, true));
+        if (j.length() == 0) jl.addView(Ui.text(this, "Belum ada catatan.", 13.5f, Ui.MUTED, false));
+        for (int i = j.length() - 1; i >= Math.max(0, j.length() - 4); i--) {
+            JSONObject o = j.optJSONObject(i);
+            jl.addView(Ui.text(this, o.optString("t") + " · " + o.optString("mood") + " · " + o.optString("label"), 12.5f, Ui.BLUE, true));
+            jl.addView(Ui.text(this, o.optString("text"), 13.5f, Ui.NAVY, false));
+        }
+        Button wj = Ui.button(this, "Tulis jurnal", false);
+        wj.setOnClickListener(v -> startActivity(new Intent(this, JournalActivity.class)));
+        jl.addView(wj);
+        c.addView(jl);
+
+        c.addView(Ui.label(this, "Izin"));
+        Perms.addList(this, c);
+
+        c.addView(Ui.label(this, "Pengaturan"));
+        Button rules = Ui.button(this, "Aturan pemakaian & kesepakatan", true);
+        rules.setOnClickListener(v -> startActivity(new Intent(this, RulesActivity.class)));
+        c.addView(rules);
+        boolean on = Store.enabled(this);
+        Button tg = Ui.button(this, on ? "Matikan penjaga" : "Aktifkan penjaga", false);
+        tg.setOnClickListener(v -> {
+            if (on && !Store.pin(this).isEmpty()) { startActivity(new Intent(this, RulesActivity.class)); return; }
+            Store.setEnabled(this, !on);
+            if (on) stopService(new Intent(this, GuardService.class)); else if (Perms.all(this)) startForegroundService(new Intent(this, GuardService.class));
+            Store.log(this, on ? "Penjaga dimatikan" : "Penjaga diaktifkan");
+            render();
+        });
+        c.addView(tg);
+        Button ri = Ui.button(this, "Ulangi tes RIASEC & tujuan", false);
+        ri.setOnClickListener(v -> startActivity(new Intent(this, OnboardingActivity.class)));
+        c.addView(ri);
+
+        c.addView(Ui.label(this, "Log keputusan"));
+        LinearLayout lg = Ui.card(this);
+        String lt = Store.logText(this);
+        lg.addView(Ui.text(this, lt.isEmpty() ? "Belum ada catatan." : lt, 12.5f, Ui.MUTED, false));
+        c.addView(lg);
+        c.addView(Ui.text(this, "Smart Guardian MVP · dari artikel Briliant 11(4), 2026. Semua data tersimpan di ponsel ini.", 11.5f, Ui.MUTED, false));
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        build();
+        render();
     }
 }

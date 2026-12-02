@@ -20,25 +20,26 @@
 
     <application
         android:label="Smart Guardian"
+        android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <activity android:name=".AppPickerActivity" android:exported="false" />
-
-        <activity
-            android:name=".BreathActivity"
-            android:exported="false"
-            android:excludeFromRecents="true" />
+        <activity android:name=".OnboardingActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".RulesActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".MeditationActivity" android:exported="false" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".JournalActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <service
             android:name=".GuardService"
@@ -46,7 +47,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Digital wellbeing: memantau aplikasi yang dipilih pengguna sendiri untuk memberi pengingat jeda." />
+                android:value="Digital wellbeing: memantau aplikasi yang dipilih pengguna sendiri untuk memberi pengingat jeda dan menegakkan batas harian yang disepakati." />
         </service>
 
         <receiver

@@ -1,49 +1,28 @@
-# Smart Guardian · Aplikasi Android (MVP)
+# Smart Guardian · Aplikasi Android (versi lengkap)
 
-Aplikasi ini menjalankan logika **intervensi bertingkat** dari artikel Smart Guardian (Briliant, 2026) langsung di ponsel Android:
+Aplikasi ini menjalankan model **Smart Guardian** dari artikel Briliant (2026) langsung di ponsel Android, lengkap seperti prototipe UI.
 
-| Tingkat | Kapan | Yang terjadi |
-|---|---|---|
-| 1 · Kesadaran | pemakaian aplikasi pilihan tanpa jeda ≥ 40 menit (demo: 1 menit) | notifikasi lembut + getar singkat |
-| 2 · Alternatif | ≥ 55 menit (demo: 2 menit) | kartu pilihan di layar: jeda napas 1 menit, kembali ke tugas, atau nanti saja |
-| 3 · Jeda disepakati | ≥ 70 menit (demo: 3 menit) | aplikasi itu **diblokir** layar penuh selama 1, 5, 10, atau 15 menit sesuai kesepakatan. Telepon, pesan, dan aplikasi lain tetap bisa dipakai |
+## Fitur
+| Fitur | Isi |
+|---|---|
+| **Onboarding** | nama, persetujuan privasi, izin, tujuan, tes minat RIASEC 12 butir → arketipe + radar minat |
+| **Aturan pemakaian** | tiap aplikasi diberi **batas harian** (15–180 menit) yang **disepakati** pengguna dan pendamping (nama + PIN). Batas hanya bisa diubah dengan PIN |
+| **Blokir di tengah layar** | saat batas harian habis, aplikasi dikunci sampai besok. Kartu muncul **di tengah layar** dengan latar gelap, berisi **pertanyaan growth mindset** yang wajib dijawab dulu, lalu tombol **Masuk ruang meditasi** |
+| **Intervensi bertingkat** | pemakaian tanpa jeda: Tingkat 1 pengingat (40 mnt), Tingkat 2 pilihan alihan (55 mnt), Tingkat 3 jeda paksa (70 mnt). Mode demo: 1, 2, 3 menit. Semua berupa kartu tengah + pertanyaan growth mindset |
+| **Ruang meditasi** | napas 4-6, napas kotak, body scan, demo 30 detik, lalu check-in suasana hati |
+| **Jurnal pendeteksi growth mindset** | tulis kalimat bebas → aplikasi mendeteksi frasa pola pikir tetap ("aku tidak bisa", "aku bodoh", …) dan kata bertumbuh ("belajar", "mencoba", "belum", …), memberi skor, label, dan **saran kalimat pengganti** |
+| **Insights & Quests** | waktu layar, pickups, keseimbangan kategori, progres batas harian, misi harian + XP dan peringkat |
+| **Profil** | arketipe, statistik mindset, riwayat jurnal, izin, log keputusan |
 
-Hitungan di-reset otomatis bila kamu berhenti sendiri selama 2 menit. Ada tombol **Buka darurat** (tahan lama) di layar jeda. Ada juga latihan napas **Active Calm** 1 menit dan log keputusan untuk ditunjukkan ke penguji.
+Buka darurat 5 menit: dengan PIN pendamping (atau tekan lama jika PIN belum dibuat). Semua data hanya disimpan di ponsel.
 
-Privasi: semua data disimpan di ponsel (SharedPreferences). Tidak ada internet, rekam layar, atau keylogger. Integrasi smartband belum dipasang di versi ini.
+## Mengambil APK
+Setiap push ke `main` otomatis dibangun oleh GitHub Actions. Buka tab **Actions** → proses terbaru bercentang hijau → **Artifacts** → unduh **SmartGuardian-APK** (berisi `app-debug.apk`).
 
----
+## Memasang di HP
+1. Kirim `app-debug.apk` ke HP lalu buka. Izinkan **Instal aplikasi tidak dikenal**; bila Play Protect memperingatkan, pilih **Tetap instal**.
+2. Ikuti onboarding dan berikan izin **Akses penggunaan**, **Tampil di atas aplikasi lain**, **Notifikasi**.
+3. Di **Aturan pemakaian**, pilih aplikasi dan batas hariannya, isi nama yang menyepakati dan PIN, lalu **Simpan kesepakatan**.
+4. Samsung/Xiaomi/Oppo: **Info aplikasi → Baterai → Tidak dibatasi**. Jika izin abu-abu: **Info aplikasi → ⋮ → Izinkan pengaturan terbatas**.
 
-## Cara membuat file APK
-
-### Cara A — lewat GitHub, tanpa instal apa pun (disarankan)
-1. Buat akun di github.com, lalu klik **New repository** → beri nama `smart-guardian` → **Create**.
-2. Klik **uploading an existing file**, lalu seret **seluruh isi folder ini** (termasuk folder `.github`, `app`, `gradle`) → **Commit changes**.
-   - Kalau folder `.github` tidak ikut terunggah (tersembunyi), buat manual: **Add file → Create new file**, ketik nama `.github/workflows/build-apk.yml`, lalu tempel isi file `build-apk.yml` dari folder ini.
-3. Buka tab **Actions**. Proses "Build APK Smart Guardian" berjalan sekitar 3–6 menit.
-4. Setelah ada centang hijau, klik proses itu → bagian **Artifacts** → unduh **SmartGuardian-APK** (berisi `app-debug.apk`).
-
-### Cara B — lewat Android Studio di laptop
-1. Instal Android Studio, lalu **File → Open** → pilih folder ini.
-2. Tunggu sinkronisasi Gradle selesai (butuh internet).
-3. **Build → Build App Bundle(s) / APK(s) → Build APK(s)**. File ada di `app/build/outputs/apk/debug/app-debug.apk`.
-
-## Cara memasang di HP
-1. Kirim `app-debug.apk` ke HP (WhatsApp ke diri sendiri / Google Drive), lalu buka filenya.
-2. Izinkan **Instal aplikasi tidak dikenal** untuk aplikasi yang membuka file itu. Jika Play Protect memberi peringatan, pilih **Tetap instal** (wajar untuk aplikasi buatan sendiri).
-3. Buka **Smart Guardian**, lalu:
-   - Bagian 1: berikan izin **Akses penggunaan**, **Tampil di atas aplikasi lain**, dan **Notifikasi**.
-   - Bagian 2: pilih aplikasi yang ingin dikendalikan (mis. TikTok, Instagram, YouTube, game).
-   - Bagian 3: biarkan **Mode demo** menyala untuk presentasi (ambang 1, 2, 3 menit), pilih lama jeda.
-   - Tekan **Aktifkan penjaga**.
-4. Khusus Samsung/Xiaomi/Oppo: buka **Pengaturan → Aplikasi → Smart Guardian → Baterai → Tidak dibatasi (Unrestricted)** supaya penjaga tidak dimatikan sistem.
-   - Jika izin tampak abu-abu ("pengaturan terbatas"), buka **Info aplikasi → titik tiga ⋮ → Izinkan pengaturan terbatas**, lalu ulangi.
-
-## Skenario demo di depan penguji (mode demo)
-1. Buka TikTok/Instagram dan scroll terus.
-2. Menit ke-1: notifikasi + getar (tingkat 1).
-3. Menit ke-2: kartu pilihan muncul di atas aplikasi (tingkat 2).
-4. Menit ke-3: aplikasi diblokir layar penuh dengan hitung mundur (tingkat 3). Coba buka lagi aplikasinya, layar jeda muncul lagi.
-5. Kembali ke Smart Guardian dan tunjukkan **Log keputusan** dan statistik hari ini.
-
-Struktur kode: `GuardService.java` (mesin intervensi), `MainActivity.java` (pengaturan & izin), `AppPickerActivity.java`, `BreathActivity.java` (Active Calm), `Store.java` (penyimpanan lokal).
+Tips presentasi: biarkan **Mode demo** menyala dan beri batas 15 menit pada satu aplikasi; kartu tingkat 1 muncul setelah 1 menit pemakaian.
