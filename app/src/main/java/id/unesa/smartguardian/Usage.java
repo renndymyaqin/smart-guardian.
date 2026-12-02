@@ -5,6 +5,7 @@ import android.app.usage.UsageEvents;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
+import android.os.PowerManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -41,19 +42,18 @@ public final class Usage {
         long now = System.currentTimeMillis(), from = startOfDay();
         UsageEvents ev = usm.queryEvents(from, now);
         UsageEvents.Event e = new UsageEvents.Event();
-        String cur = null; long since = 0;
+        FgTracker tr = new FgTracker();
+        long since = from;
         while (ev.hasNextEvent()) {
             ev.getNextEvent(e);
-            int t = e.getEventType();
-            if (t == UsageEvents.Event.MOVE_TO_FOREGROUND) {
-                if (cur != null) out.put(cur, out.getOrDefault(cur, 0L) + (e.getTimeStamp() - since));
-                cur = e.getPackageName(); since = e.getTimeStamp();
-            } else if ((t == UsageEvents.Event.MOVE_TO_BACKGROUND && e.getPackageName().equals(cur)) || t == 16 /* SCREEN_NON_INTERACTIVE */) {
-                if (cur != null) out.put(cur, out.getOrDefault(cur, 0L) + (e.getTimeStamp() - since));
-                cur = null;
-            }
+            String cur = tr.current();
+            if (cur != null) out.put(cur, out.getOrDefault(cur, 0L) + Math.max(0, e.getTimeStamp() - since));
+            since = e.getTimeStamp();
+            tr.feed(e);
         }
-        if (cur != null) out.put(cur, out.getOrDefault(cur, 0L) + (now - since));
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        boolean on = pm == null || pm.isInteractive();
+        if (tr.current() != null && on) out.put(tr.current(), out.getOrDefault(tr.current(), 0L) + Math.max(0, now - since));
         // cadangan bila event kosong
         if (out.isEmpty()) {
             List<UsageStats> l = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, from, now);

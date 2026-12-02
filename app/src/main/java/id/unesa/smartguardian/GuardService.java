@@ -67,6 +67,7 @@ public class GuardService extends Service {
     private TextView countdown;
 
     private String fg = null;
+    private final FgTracker tracker = new FgTracker();
     private long lastQuery = 0, lastTick = 0, lastRefresh = 0, lastNotif = 0, lastLimitedSeen = 0;
     private long contMs = 0;
     private int tierShown = 0;
@@ -93,7 +94,7 @@ public class GuardService extends Service {
         Notification n = runningNotif("Penjaga aktif", "Memantau aplikasi sesuai aturan pemakaian yang disepakati.");
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
-        lastQuery = System.currentTimeMillis() - 10 * 60_000L;
+        lastQuery = Usage.startOfDay();
         lastTick = System.currentTimeMillis();
         Store.log(this, "Penjaga dinyalakan (" + Store.limits(this).size() + " aplikasi dibatasi)");
     }
@@ -126,6 +127,7 @@ public class GuardService extends Service {
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         boolean interactive = pm == null || pm.isInteractive();
         if (!interactive) {
+            fg = null;
             if (overlayKind != K_PAUSE && overlayKind != K_LIMIT) hide();
             resetIfIdle(now);
             return;
@@ -210,14 +212,15 @@ public class GuardService extends Service {
         if (usm == null) return;
         UsageEvents ev = usm.queryEvents(lastQuery, now);
         UsageEvents.Event e = new UsageEvents.Event();
-        String last = null;
+        long lastTs = lastQuery;
         while (ev.hasNextEvent()) {
             ev.getNextEvent(e);
-            if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) last = e.getPackageName();
+            tracker.feed(e);
+            lastTs = Math.max(lastTs, e.getTimeStamp());
         }
-        lastQuery = now;
-        if (last != null) fg = last;
-        if (getPackageName().equals(fg)) fg = getPackageName();
+        // lanjut dari event terakhir (+1 ms) supaya tidak ada event yang terlewat atau terbaca dua kali
+        lastQuery = Math.max(lastQuery, Math.min(now, lastTs + 1));
+        fg = tracker.current();
     }
 
     // ------------------------------------------------------------------ kartu tengah
