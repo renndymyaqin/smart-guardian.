@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="admin_desc">Mencegah Smart Guardian dihapus diam-diam selama aturan pemakaian berjalan. Tidak mengunci layar, tidak menghapus data, dan tidak membaca isi HP.</string>
+</resources>

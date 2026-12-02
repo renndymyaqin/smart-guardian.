@@ -164,6 +164,25 @@ public class RulesActivity extends Activity {
             finish();
         });
         c.addView(save);
+        c.addView(Ui.label(this, "Perlindungan uninstall"));
+        LinearLayout pc = Ui.card(this);
+        boolean act = AdminReceiver.active(this);
+        pc.addView(Ui.text(this, act ? "✓  Aktif: aplikasi tidak bisa dihapus" : "Belum aktif", 15, act ? Ui.OK : Ui.NAVY, true));
+        pc.addView(Ui.text(this, act
+                ? "Untuk menghapus Smart Guardian secara resmi, tekan tombol di bawah. Kamu punya 10 menit untuk uninstall."
+                : "Aktifkan supaya penjaga tidak bisa dihapus diam-diam saat aturan berjalan.", 13, Ui.MUTED, false));
+        Button pb = Ui.button(this, act ? "Matikan perlindungan & izinkan uninstall" : "Aktifkan perlindungan", !act);
+        pb.setOnClickListener(v -> {
+            if (AdminReceiver.active(this)) {
+                AdminReceiver.remove(this);
+                Store.log(this, "Uninstall diizinkan 10 menit (disetujui dengan PIN)");
+                Toast.makeText(this, "Perlindungan dimatikan. Silakan uninstall dalam 10 menit.", Toast.LENGTH_LONG).show();
+                c.postDelayed(this::render, 600);
+            } else startActivity(AdminReceiver.request(this));
+        });
+        pc.addView(pb);
+        c.addView(pc);
+
         if (Store.pin(this).length() > 0) {
             Button rm = Ui.button(this, "Hapus PIN", false);
             rm.setOnClickListener(v -> { Store.setPin(this, ""); render(); });

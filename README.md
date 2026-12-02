@@ -12,6 +12,7 @@ Aplikasi ini menjalankan model **Smart Guardian** dari artikel Briliant (2026) l
 | **Ruang meditasi** | napas 4-6, napas kotak, body scan, demo 30 detik, lalu check-in suasana hati |
 | **Jurnal pendeteksi growth mindset** | tulis kalimat bebas → aplikasi mendeteksi frasa pola pikir tetap ("aku tidak bisa", "aku bodoh", …) dan kata bertumbuh ("belajar", "mencoba", "belum", …), memberi skor, label, dan **saran kalimat pengganti** |
 | **Insights & Quests** | waktu layar, pickups, keseimbangan kategori, progres batas harian, misi harian + XP dan peringkat |
+| **Pencegahan uninstall** | izin *admin perangkat* membuat Android menolak menghapus Smart Guardian. Layar untuk mematikan perlindungan dijaga kartu PIN di tengah layar. Uninstall resmi: **Aturan pemakaian → Matikan perlindungan & izinkan uninstall** (perlu PIN, berlaku 10 menit) |
 | **Profil** | arketipe, statistik mindset, riwayat jurnal, izin, log keputusan |
 
 Buka darurat 5 menit: dengan PIN pendamping (atau tekan lama jika PIN belum dibuat). Semua data hanya disimpan di ponsel.

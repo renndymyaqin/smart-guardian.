@@ -13,9 +13,12 @@ import java.util.Set;
  */
 public class FgTracker {
     private String cur = null;
+    private String cls = "";
     private final Set<String> keys = new HashSet<>();
 
     public String current() { return cur; }
+    /** Nama aktivitas terakhir yang tampil (mis. layar konfirmasi uninstall). */
+    public String currentClass() { return cur == null ? "" : cls; }
 
     public void feed(UsageEvents.Event e) {
         int t = e.getEventType();
@@ -24,6 +27,7 @@ public class FgTracker {
         if (t == 1 /* ACTIVITY_RESUMED */) {
             if (!pkg.equals(cur)) { keys.clear(); cur = pkg; }
             keys.add(key);
+            cls = e.getClassName() == null ? "" : e.getClassName();
         } else if (t == 2 /* ACTIVITY_PAUSED */ || t == 23 /* ACTIVITY_STOPPED */) {
             if (pkg.equals(cur)) {
                 keys.remove(key);

@@ -55,6 +55,9 @@ public final class Store {
     public static void setAgreed(Context c, String who) {
         p(c).edit().putString("agreedBy", who).putString("agreedAt", new SimpleDateFormat("d MMM yyyy", new Locale("id")).format(new Date())).apply();
     }
+    /** Jendela waktu resmi untuk menghapus aplikasi / mematikan perlindungan (setelah PIN). */
+    public static void allowUninstall(Context c, long ms) { p(c).edit().putLong("allowUntil", System.currentTimeMillis() + ms).apply(); }
+    public static boolean uninstallAllowed(Context c) { return System.currentTimeMillis() < p(c).getLong("allowUntil", 0); }
     public static String agreedAt(Context c) { return p(c).getString("agreedAt", ""); }
 
     /** Batas harian per aplikasi, dalam menit. Kunci = nama paket. */

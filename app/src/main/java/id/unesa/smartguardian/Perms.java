@@ -31,6 +31,13 @@ public final class Perms {
             row(a, parent, "Notifikasi", "Untuk status penjaga dan pengingat cadangan.", notif(a),
                     () -> a.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7));
         }
+        addProtection(a, parent);
+    }
+
+    /** Perlindungan uninstall (admin perangkat) — dianjurkan, tidak wajib. */
+    public static void addProtection(Activity a, LinearLayout parent) {
+        row(a, parent, "Perlindungan uninstall", "Mencegah Smart Guardian dihapus atau dimatikan diam-diam. Menghapusnya harus lewat PIN pendamping.",
+                AdminReceiver.active(a), () -> a.startActivity(AdminReceiver.request(a)));
     }
 
     private static void row(Activity a, LinearLayout parent, String title, String sub, boolean ok, Runnable act) {

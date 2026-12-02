@@ -53,11 +53,12 @@ import java.util.Set;
  */
 public class GuardService extends Service {
 
-    private static final long TICK = 1500L;
+    private static final long TICK = 1000L;
     private static final long REFRESH = 30_000L;
     private static final long EMERGENCY_MS = 5 * 60_000L;
 
-    private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4;
+    private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4, K_PROTECT = 5;
+    private long protectOkUntil = 0;
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private WindowManager wm;
@@ -134,6 +135,8 @@ public class GuardService extends Service {
         }
 
         updateForeground(now);
+        if (guardScreen(now)) return;
+        if (overlayKind == K_PROTECT) hide();
         Map<String, Integer> limits = Store.limits(this);
         if (now - lastRefresh > REFRESH) {
             lastRefresh = now;
@@ -200,6 +203,71 @@ public class GuardService extends Service {
             Store.log(this, "Tingkat 1: pengingat di " + Usage.label(this, fg));
             showTier(fg, 1, limitMs - u);
         }
+    }
+
+    /**
+     * Mendeteksi layar mematikan perlindungan (admin perangkat) dan layar uninstall.
+     * Saat terdeteksi, kartu PIN muncul di tengah layar.
+     */
+    private boolean guardScreen(long now) {
+        if (fg == null || Store.uninstallAllowed(this) || now < protectOkUntil) return false;
+        String cls = tracker.currentClass().toLowerCase(java.util.Locale.ROOT);
+        String pkg = fg.toLowerCase(java.util.Locale.ROOT);
+        boolean adminOn = AdminReceiver.active(this);
+        // Jika perlindungan aktif, Android sendiri sudah menolak uninstall; kartu hanya perlu
+        // menjaga layar admin. Jika belum aktif, layar uninstall ikut dijaga.
+        boolean uninstaller = !adminOn && pkg.contains("packageinstaller") && (cls.contains("uninstall") || cls.contains("delete"));
+        boolean adminScreen = adminOn && cls.contains("deviceadmin");
+        if (!uninstaller && !adminScreen) return false;
+        if (overlayKind != K_PROTECT) showProtect(uninstaller);
+        return true;
+    }
+
+    private void showProtect(boolean uninstaller) {
+        Store.inc(this, "protect");
+        Store.log(this, uninstaller ? "Percobaan uninstall dicegah" : "Percobaan mematikan perlindungan dicegah");
+        LinearLayout card = baseCard("🛡", "Perlindungan aktif",
+                (uninstaller ? "Menghapus aplikasi" : "Mematikan perlindungan Smart Guardian")
+                        + " sedang dikunci karena aturan pemakaian masih berjalan"
+                        + (Store.agreedBy(this).isEmpty() ? "." : " (disepakati oleh " + Store.agreedBy(this) + ").")
+                        + " Minta pendamping memasukkan PIN, atau batalkan.");
+        List<Button> acts = new ArrayList<>();
+        Button back = Ui.button(this, "Batal, kembali", true);
+        back.setOnClickListener(v -> { hide(); goHome(); });
+        acts.add(back);
+        Button med = Ui.button(this, "Masuk ruang meditasi", false);
+        med.setOnClickListener(v -> { hide(); MeditationActivity.open(this, true); });
+        acts.add(med);
+        addQuestion(card, acts);
+        for (Button b : acts) card.addView(b);
+
+        String pin = Store.pin(this);
+        if (pin.isEmpty()) {
+            TextView note = Ui.text(this, "Belum ada PIN pendamping. Buat PIN di menu Aturan pemakaian, lalu matikan perlindungan dari sana.", 13, Ui.MUTED, false);
+            note.setGravity(Gravity.CENTER);
+            note.setPadding(0, Ui.dp(this, 12), 0, 0);
+            card.addView(note);
+        } else {
+            LinearLayout r = Ui.row(this);
+            r.setLayoutParams(Ui.fullW(this, 12));
+            EditText et = new EditText(this);
+            et.setHint("PIN pendamping");
+            et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            et.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            Button ok = Ui.button(this, "Izinkan", false);
+            ok.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            ok.setOnClickListener(x -> {
+                if (pin.equals(et.getText().toString().trim())) {
+                    protectOkUntil = System.currentTimeMillis() + 3 * 60_000L;
+                    Store.log(this, "PIN benar: akses perlindungan dibuka 3 menit");
+                    hide();
+                } else { et.setText(""); et.setError("PIN salah"); }
+            });
+            r.addView(et);
+            r.addView(ok);
+            card.addView(r);
+        }
+        show(card, K_PROTECT, fg);
     }
 
     private void resetIfIdle(long now) {
