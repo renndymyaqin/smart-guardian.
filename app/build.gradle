@@ -10,13 +10,29 @@ android {
         applicationId "id.unesa.smartguardian"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "1.0-mvp"
+        // nomor versi naik otomatis tiap build GitHub, supaya bisa dipasang menimpa versi lama
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int)
+        versionName "1.4." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    // Kunci tanda tangan tetap: setiap build memakai kunci yang sama,
+    // jadi APK baru bisa menimpa APK lama dan bisa didaftarkan di Android Developer Console.
+    signingConfigs {
+        smartguardian {
+            storeFile file("smartguardian.jks")
+            storePassword "smartguardian"
+            keyAlias "smartguardian"
+            keyPassword "smartguardian"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.smartguardian
+        }
         release {
             minifyEnabled false
+            signingConfig signingConfigs.smartguardian
         }
     }
 

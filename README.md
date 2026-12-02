@@ -25,6 +25,14 @@ Buka darurat 5 menit: dengan PIN pendamping (atau tekan lama jika PIN belum dibu
 ## Mengambil APK
 Setiap push ke `main` otomatis dibangun oleh GitHub Actions. Buka tab **Actions** → proses terbaru bercentang hijau → **Artifacts** → unduh **SmartGuardian-APK** (berisi `app-debug.apk`).
 
+## Jika pemasangan diblokir
+Sejak 30 September 2026, HP Android bersertifikat di Indonesia memeriksa apakah aplikasi berasal dari developer terverifikasi. Pilihan:
+1. **Lewat laptop (ADB)**: aktifkan *Opsi pengembang → USB debugging*, sambungkan kabel, lalu `adb install -r SmartGuardian-vXX.apk`. Jalur ADB tidak terkena aturan ini.
+2. **Alur lanjutan (sekali saja)**: aktifkan *Opsi pengembang*, ikuti pemeriksaan keamanan, mulai ulang HP, tunggu satu hari, lalu izinkan aplikasi dari developer belum terverifikasi dan pilih **Tetap instal**.
+3. **Akun distribusi terbatas (gratis, tanpa KTP, maks. 20 perangkat)** di Android Developer Console, lalu daftarkan nama paket `id.unesa.smartguardian` dengan APK dari repo ini (kunci tanda tangan sudah tetap: `app/smartguardian.jks`).
+
+Jika yang muncul peringatan **Play Protect**: ketuk **Detail lainnya → Tetap instal**.
+
 ## Memasang di HP
 1. Kirim `app-debug.apk` ke HP lalu buka. Izinkan **Instal aplikasi tidak dikenal**; bila Play Protect memperingatkan, pilih **Tetap instal**.
 2. Ikuti onboarding dan berikan izin **Akses penggunaan**, **Tampil di atas aplikasi lain**, **Notifikasi**.
