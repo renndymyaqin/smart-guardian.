@@ -38,6 +38,8 @@ public final class Perms {
     public static void addProtection(Activity a, LinearLayout parent) {
         row(a, parent, "Perlindungan uninstall", "Mencegah Smart Guardian dihapus atau dimatikan diam-diam. Menghapusnya harus lewat PIN pendamping.",
                 AdminReceiver.active(a), () -> a.startActivity(AdminReceiver.request(a)));
+        row(a, parent, "Pelindung (Aksesibilitas)", "Mencegah Paksa berhenti, uninstall, dan pencabutan izin tanpa PIN, serta menyalakan ulang penjaga bila dimatikan sistem. Di menu Aksesibilitas pilih \"Pelindung Smart Guardian\" → Aktifkan.",
+                ProtectorService.active(a), () -> a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
     }
 
     private static void row(Activity a, LinearLayout parent, String title, String sub, boolean ok, Runnable act) {

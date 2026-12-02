@@ -41,6 +41,12 @@ public class RulesActivity extends Activity {
         if (!Store.pin(this).isEmpty() && !fromOnboarding) askPin(); else render();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (sv.getChildCount() > 0) render(); // segarkan status perlindungan setelah kembali dari Pengaturan
+    }
+
     private void askPin() {
         EditText e = new EditText(this);
         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
@@ -169,7 +175,7 @@ public class RulesActivity extends Activity {
         boolean act = AdminReceiver.active(this);
         pc.addView(Ui.text(this, act ? "✓  Aktif: aplikasi tidak bisa dihapus" : "Belum aktif", 15, act ? Ui.OK : Ui.NAVY, true));
         pc.addView(Ui.text(this, act
-                ? "Untuk menghapus Smart Guardian secara resmi, tekan tombol di bawah. Kamu punya 10 menit untuk uninstall."
+                ? "Untuk menghapus Smart Guardian secara resmi, tekan tombol di bawah. Semua perlindungan dibuka 10 menit untuk uninstall."
                 : "Aktifkan supaya penjaga tidak bisa dihapus diam-diam saat aturan berjalan.", 13, Ui.MUTED, false));
         Button pb = Ui.button(this, act ? "Matikan perlindungan & izinkan uninstall" : "Aktifkan perlindungan", !act);
         pb.setOnClickListener(v -> {
@@ -181,6 +187,22 @@ public class RulesActivity extends Activity {
             } else startActivity(AdminReceiver.request(this));
         });
         pc.addView(pb);
+        boolean prot = ProtectorService.active(this);
+        TextView pt = Ui.text(this, prot ? "✓  Pelindung aktif: Paksa berhenti & cabut izin dikunci" : "Pelindung (Aksesibilitas) belum aktif", 15, prot ? Ui.OK : Ui.NAVY, true);
+        pt.setPadding(0, Ui.dp(this, 14), 0, 0);
+        pc.addView(pt);
+        pc.addView(Ui.text(this, "Mencegah Smart Guardian dihentikan paksa, dicabut izinnya, atau pelindungnya dimatikan tanpa PIN, dan menyalakan ulang penjaga bila dimatikan sistem."
+                + (prot ? "" : " Di menu Aksesibilitas pilih \"Pelindung Smart Guardian\" → Aktifkan. Jika tidak bisa dipilih: Info aplikasi → ⋮ → Izinkan pengaturan terbatas."), 13, Ui.MUTED, false));
+        if (!prot) {
+            Button ab = Ui.button(this, "Aktifkan pelindung", true);
+            ab.setOnClickListener(v -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+            pc.addView(ab);
+        }
+        if (Store.pin(this).isEmpty()) {
+            TextView w = Ui.text(this, "Buat PIN pendamping di bagian 3 supaya perlindungan bisa dibuka dengan PIN.", 13, Ui.AMBER, true);
+            w.setPadding(0, Ui.dp(this, 8), 0, 0);
+            pc.addView(w);
+        }
         c.addView(pc);
 
         if (Store.pin(this).length() > 0) {

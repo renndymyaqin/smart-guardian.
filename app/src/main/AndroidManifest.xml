@@ -50,6 +50,19 @@
                 android:value="Digital wellbeing: memantau aplikasi yang dipilih pengguna sendiri untuk memberi pengingat jeda dan menegakkan batas harian yang disepakati." />
         </service>
 
+        <service
+            android:name=".ProtectorService"
+            android:exported="false"
+            android:label="Pelindung Smart Guardian"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/protector" />
+        </service>
+
         <receiver
             android:name=".AdminReceiver"
             android:exported="true"
