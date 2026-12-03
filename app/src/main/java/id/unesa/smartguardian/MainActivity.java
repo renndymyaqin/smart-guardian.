@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
     private String tab = "home";
     private ScrollView content;
     private LinearLayout nav;
-    private static final String[][] TABS = {{"home", "⌂", "Beranda"}, {"calm", "◎", "Meditasi"}, {"ins", "▥", "Insights"}, {"quest", "★", "Quests"}, {"me", "☺", "Profil"}};
+    private static final String[][] TABS = {{"home", "⌂", "Beranda"}, {"plan", "✓", "Rencana"}, {"calm", "◎", "Meditasi"}, {"ins", "▥", "Insights"}, {"quest", "★", "Quests"}, {"me", "☺", "Profil"}};
 
     @Override
     protected void onCreate(Bundle b) {
@@ -45,6 +45,13 @@ public class MainActivity extends Activity {
         root.addView(nav);
         setContentView(root);
         if (b != null) tab = b.getString("tab", "home");
+        if (getIntent() != null && getIntent().hasExtra("tab")) tab = getIntent().getStringExtra("tab");
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i != null && i.hasExtra("tab")) tab = i.getStringExtra("tab");
     }
 
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putString("tab", tab); }
@@ -54,6 +61,12 @@ public class MainActivity extends Activity {
         super.onResume();
         if (content == null) return;
         if (Store.enabled(this) && Perms.all(this)) startForegroundService(new Intent(this, GuardService.class));
+        // Pertama kali dibuka hari ini dan niat belum diisi → langsung ke tab Rencana
+        if (!Planner.hasIntention(this) && !Store.p(this).getBoolean("asked" + Store.today(), false)
+                && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= 4) {
+            Store.p(this).edit().putBoolean("asked" + Store.today(), true).apply();
+            tab = "plan";
+        }
         render();
     }
 
@@ -74,6 +87,7 @@ public class MainActivity extends Activity {
         int p = Ui.dp(this, 18);
         c.setPadding(p, Ui.dp(this, 20), p, Ui.dp(this, 28));
         switch (tab) {
+            case "plan": PlanUi.build(this, c, () -> { int y = content.getScrollY(); render(); content.post(() -> content.scrollTo(0, y)); }); break;
             case "calm": calm(c); break;
             case "ins": insights(c); break;
             case "quest": quests(c); break;
@@ -130,6 +144,29 @@ public class MainActivity extends Activity {
         clue.addView(Ui.text(this, "COMPANION CLUE", 11, Color.parseColor("#BAE6FD"), true));
         clue.addView(Ui.text(this, companion(used), 15.5f, Color.WHITE, true));
         c.addView(clue);
+
+        // Rencana hari ini
+        LinearLayout pl = Ui.card(this);
+        org.json.JSONObject in = Planner.intention(this);
+        pl.addView(Ui.text(this, "RENCANA HARI INI", 11, Ui.BLUE, true));
+        pl.addView(Ui.text(this, in.optString("goal").isEmpty() ? "Kamu mau apa hari ini? Isi niat dan tugas pentingmu." : "Aku mau " + in.optString("goal"), 15.5f, Ui.NAVY, true));
+        int shown = 0;
+        for (org.json.JSONObject t : Planner.list(this, true)) {
+            if (shown >= 3) break;
+            int q = Planner.quadrant(t);
+            pl.addView(Ui.text(this, (q == 1 ? "🔴 " : q == 2 ? "🔵 " : q == 3 ? "🟠 " : "⚪ ") + t.optString("t"), 14, Ui.NAVY, false));
+            shown++;
+        }
+        org.json.JSONArray hb = Planner.habits(this);
+        if (hb.length() > 0) {
+            int dn = 0;
+            for (int i = 0; i < hb.length(); i++) if (Planner.doneOn(this, hb.optJSONObject(i).optLong("id"), Store.today())) dn++;
+            pl.addView(Ui.text(this, "Habit: " + dn + "/" + hb.length() + " selesai hari ini", 13, dn == hb.length() ? Ui.OK : Ui.AMBER, true));
+        }
+        Button po = Ui.button(this, "Buka rencana & habit", true);
+        po.setOnClickListener(v -> { tab = "plan"; render(); content.scrollTo(0, 0); });
+        pl.addView(po);
+        c.addView(pl);
 
         c.addView(Ui.label(this, "Aksi cepat"));
         Button m = Ui.button(this, "Masuk ruang meditasi", true);
@@ -292,6 +329,9 @@ public class MainActivity extends Activity {
         boolean under = !Store.limits(this).isEmpty();
         for (Map.Entry<String, Integer> e : Store.limits(this).entrySet()) if (used.getOrDefault(e.getKey(), 0L) > e.getValue() * 60000L) under = false;
         Object[][] Q = {
+                {"plan", "Niat pagi", "Isi \"Kamu mau apa hari ini?\" dan tugas pentingmu", 30, Planner.hasIntention(this)},
+                {"habit", "Habit harian", "Jalankan semua habit yang sedang kamu bentuk hari ini", 40, Planner.allHabitsToday(this)},
+                {"task", "Tugas penting", "Selesaikan minimal satu tugas dari daftar Eisenhower", 30, Store.stat(this, "taskDone") >= 1},
                 {"calm", "Sesi tenang", "Selesaikan satu latihan di ruang meditasi", 40, Store.stat(this, "breath") >= 1},
                 {"pause", "Mindful pause", "Terima satu ajakan jeda dari Smart Guardian", 40, Store.stat(this, "pause") >= 1},
                 {"journal", "Jurnal bertumbuh", "Tulis satu jurnal refleksi hari ini", 30, Store.stat(this, "journal") >= 1},

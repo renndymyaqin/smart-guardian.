@@ -55,6 +55,7 @@ public final class Cards {
 
     /** Pertanyaan growth mindset (4 pilihan diacak). Tombol aksi baru aktif setelah dijawab. */
     public static void question(Context c, LinearLayout card, List<Button> acts) {
+        card.addView(PlanUi.reminder(c));
         String[] q = GrowthMindset.randomQuestion();
         LinearLayout box = Ui.column(c);
         box.setBackground(Ui.round(Ui.SOFT, Ui.dp(c, 18)));

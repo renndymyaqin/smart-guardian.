@@ -140,6 +140,7 @@ public class GuardService extends Service {
         if (guardScreen(now)) return;
         if (overlayKind == K_PROTECT) hide();
         ChallengeActivity.complete(this);
+        morningPrompt();
         if (now - lastPosFlush > 15_000L) flushPos(now);
 
         // Tantangan offline berjalan → media sosial & aplikasi berbatas dikunci
@@ -381,6 +382,23 @@ public class GuardService extends Service {
         for (Button b : acts) card.addView(b);
         addEmergency(card, pkg);
         show(card, K_LIMIT, pkg);
+    }
+
+    /** Sekali sehari: ajak mengisi niat pagi dan daftar tugas. */
+    private void morningPrompt() {
+        String k = "mp" + Store.today();
+        if (Store.p(this).getBoolean(k, false) || Planner.hasIntention(this)) return;
+        if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 5) return;
+        Store.p(this).edit().putBoolean(k, true).apply();
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            nm.createNotificationChannel(new NotificationChannel("sg_plan", "Niat pagi", NotificationManager.IMPORTANCE_DEFAULT));
+            PendingIntent pi = PendingIntent.getActivity(this, 5, new Intent(this, MainActivity.class).putExtra("tab", "plan"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            nm.notify(4, new Notification.Builder(this, "sg_plan").setSmallIcon(R.drawable.ic_launcher)
+                    .setContentTitle(Store.name(this) + ", kamu mau apa hari ini?")
+                    .setContentText("Tulis niat dan tugas pentingmu, lalu jalankan habit kecilmu.")
+                    .setContentIntent(pi).setAutoCancel(true).build());
+        } catch (Exception ignored) { }
     }
 
     private long posMs(String pkg) { return Store.posMs(this, pkg) + posPending.getOrDefault(pkg, 0L); }

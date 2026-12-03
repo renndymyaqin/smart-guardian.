@@ -13,6 +13,8 @@ Aplikasi ini menjalankan model **Smart Guardian** dari artikel Briliant (2026) l
 | **Blokir konten 18+ & judi online** | di media sosial, Telegram, Discord, MiChat, dan browser. Halaman langsung ditutup dan kartu blokir muncul di tengah layar |
 | **Tantangan offline + timer** | jalan kaki 10 menit (langkah dihitung sensor), peregangan 5 menit, baca buku 15 menit, bantu di rumah, ngobrol langsung, dll. Selama timer berjalan, media sosial & aplikasi berbatas dikunci |
 | **Bank pertanyaan growth mindset** | 30 pertanyaan, masing-masing 4 jawaban (2 bertumbuh, 1 tetap, 1 menghindar), diacak di setiap kartu |
+| **Rencana & habit (tab Rencana)** | tiap pagi ditanya **"Kamu mau apa hari ini?"** + alasan + energi. Tugas disusun dengan **matriks Eisenhower** (penting/mendesak → kerjakan sekarang, jadwalkan, singkat, kurangi). Habit baru memakai rumus *Setelah [pemicu], aku akan [kebiasaan kecil]* dan dilacak menuju 66 hari. Saran habit dan teknik fokus disesuaikan dengan **tipe RIASEC** |
+| **Pengingat tugas saat diblokir** | setiap kartu blokir/pengingat menampilkan niat hari ini dan tugas Q1–Q2 yang belum selesai |
 | **Ruang meditasi** | napas 4-6, napas kotak, body scan, demo 30 detik, lalu check-in suasana hati |
 | **Jurnal pendeteksi growth mindset** | tulis kalimat bebas → aplikasi mendeteksi frasa pola pikir tetap ("aku tidak bisa", "aku bodoh", …) dan kata bertumbuh ("belajar", "mencoba", "belum", …), memberi skor, label, dan **saran kalimat pengganti** |
 | **Insights & Quests** | waktu layar, pickups, keseimbangan kategori, progres batas harian, misi harian + XP dan peringkat |
