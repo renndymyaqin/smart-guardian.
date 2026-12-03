@@ -93,8 +93,7 @@ public class ChallengeActivity extends Activity implements SensorEventListener {
     // ---------------- daftar tantangan ----------------
     private void list() {
         LinearLayout c = page();
-        c.addView(Ui.text(this, "Tantangan Offline", 26, Ui.NAVY, true));
-        c.addView(Ui.text(this, "Pilih satu kegiatan di luar layar. Selama waktu berjalan, media sosial dan aplikasi berbatas dikunci supaya kamu benar-benar lepas dari HP.", 14, Ui.MUTED, false));
+        c.addView(Ui.hero(this, "Tantangan Offline", "Pilih satu kegiatan di luar layar. Selama waktu berjalan, media sosial dan aplikasi berbatas dikunci supaya kamu benar-benar lepas dari HP.", R.drawable.il_walk, true));
         int doneToday = Store.stat(this, "offline");
         if (doneToday > 0) c.addView(Ui.text(this, "✓ " + doneToday + " tantangan selesai hari ini", 14, Ui.OK, true));
         for (Object[] o : LIST) {
@@ -252,7 +251,7 @@ public class ChallengeActivity extends Activity implements SensorEventListener {
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel("sg_done", "Tantangan selesai", NotificationManager.IMPORTANCE_HIGH));
             PendingIntent pi = PendingIntent.getActivity(c, 2, new Intent(c, ChallengeActivity.class), PendingIntent.FLAG_IMMUTABLE);
-            nm.notify(3, new Notification.Builder(c, "sg_done").setSmallIcon(R.drawable.ic_launcher)
+            nm.notify(3, new Notification.Builder(c, "sg_done").setSmallIcon(R.drawable.ic_stat)
                     .setContentTitle("Tantangan selesai! 🎉").setContentText(title + " berhasil. Media sosial dibuka kembali.")
                     .setContentIntent(pi).setAutoCancel(true).build());
         } catch (Exception ignored) { }

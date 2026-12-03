@@ -27,7 +27,7 @@ public class SplashActivity extends Activity {
                 new int[]{Color.parseColor("#0B1F4D"), Color.parseColor("#1E3A8A"), Color.parseColor("#2563EB")}));
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_launcher);
+        logo.setImageResource(R.drawable.ic_logo);
         int s = Ui.dp(this, 112);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
         lp.gravity = Gravity.CENTER_HORIZONTAL;

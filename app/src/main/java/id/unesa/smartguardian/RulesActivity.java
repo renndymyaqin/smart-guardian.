@@ -66,8 +66,7 @@ public class RulesActivity extends Activity {
         LinearLayout c = Ui.column(this);
         int p = Ui.dp(this, 20);
         c.setPadding(p, Ui.dp(this, 24), p, Ui.dp(this, 40));
-        c.addView(Ui.text(this, "Aturan Pemakaian", 26, Ui.NAVY, true));
-        c.addView(Ui.text(this, "Disepakati bersama orang tua atau guru. Aturan yang disepakati lebih mudah dijalankan daripada larangan sepihak.", 14, Ui.MUTED, false));
+        c.addView(Ui.hero(this, "Aturan Pemakaian", "Disepakati bersama orang tua atau guru. Aturan yang disepakati lebih mudah dijalankan daripada larangan sepihak.", R.drawable.il_privacy));
 
         // 1. batas harian
         c.addView(Ui.label(this, "1 · Batas harian per aplikasi"));

@@ -63,10 +63,18 @@ public class OnboardingActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         t.setLayoutParams(lp);
         col.addView(t);
-        TextView h = Ui.text(this, title, 26, Ui.NAVY, true);
-        h.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
-        col.addView(h);
-        if (sub != null) col.addView(Ui.text(this, sub, 14.5f, Ui.MUTED, false));
+        int[] art = {R.drawable.il_welcome, R.drawable.il_hello, R.drawable.il_hello, R.drawable.il_hello, R.drawable.il_mindful, R.drawable.il_journal,
+                R.drawable.il_privacy, R.drawable.il_block, R.drawable.il_habit, R.drawable.il_insights, R.drawable.il_trophy};
+        if (step == 4) {   // latihan napas punya lingkaran sendiri
+            TextView h = Ui.text(this, title, 25, Ui.NAVY, true);
+            h.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+            col.addView(h);
+            if (sub != null) col.addView(Ui.text(this, sub, 14.5f, Ui.MUTED, false));
+        } else {
+            LinearLayout hero = Ui.hero(this, title, sub, art[Math.min(step, art.length - 1)], true);
+            ((LinearLayout.LayoutParams) hero.getLayoutParams()).topMargin = Ui.dp(this, 12);
+            col.addView(hero);
+        }
         sv.removeAllViews();
         sv.addView(col);
         sv.scrollTo(0, 0);
@@ -94,15 +102,6 @@ public class OnboardingActivity extends Activity {
 
     private void welcome() {
         LinearLayout c = page("Selamat datang", "Kendali ada di tanganmu", "Smart Guardian membantumu mengenali kebiasaan digital, berhenti sejenak saat perlu, dan membangun fokus dengan caramu sendiri.");
-        LinearLayout hero = Ui.blueCard(this);
-        hero.setGravity(Gravity.CENTER);
-        TextView logo = Ui.text(this, "SG", 40, Color.WHITE, true);
-        logo.setGravity(Gravity.CENTER);
-        hero.addView(logo);
-        TextView s = Ui.text(this, "Monitoring · Intervensi bertingkat · Pengembangan kebiasaan", 13, Color.parseColor("#DBEAFE"), false);
-        s.setGravity(Gravity.CENTER);
-        hero.addView(s);
-        c.addView(hero);
         c.addView(Ui.label(this, "Siapa namamu?"));
         EditText name = new EditText(this);
         name.setHint("Nama panggilan");

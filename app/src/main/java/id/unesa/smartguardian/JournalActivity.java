@@ -42,8 +42,7 @@ public class JournalActivity extends Activity {
         LinearLayout c = Ui.column(this);
         int p = Ui.dp(this, 20);
         c.setPadding(p, Ui.dp(this, 28), p, Ui.dp(this, 40));
-        c.addView(Ui.text(this, "Jurnal Reflektif", 26, Ui.NAVY, true));
-        c.addView(Ui.text(this, "Tulis dengan jujur. Smart Guardian akan membaca pola pikir dalam kalimatmu dan memberi saran kalimat pengganti. Tersimpan hanya di ponsel ini.", 14, Ui.MUTED, false));
+        c.addView(Ui.hero(this, "Jurnal Reflektif", "Tulis dengan jujur. Smart Guardian akan membaca pola pikir dalam kalimatmu dan memberi saran kalimat pengganti. Tersimpan hanya di ponsel ini.", R.drawable.il_journal, true));
         c.addView(Ui.label(this, "Perasaan"));
         LinearLayout mr = Ui.row(this);
         mr.setGravity(Gravity.START);

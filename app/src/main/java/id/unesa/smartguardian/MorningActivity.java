@@ -36,6 +36,7 @@ public class MorningActivity extends Activity {
         root.addView(sv);
         setContentView(root);
 
+        card.addView(Ui.img(this, R.drawable.il_journal, 130));
         MorningJournal.form(this, card, this::finish);
         TextView later = Ui.text(this, "Nanti saja (ingatkan 1 jam lagi)", 13.5f, Ui.MUTED, true);
         later.setGravity(Gravity.CENTER);

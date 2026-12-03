@@ -28,8 +28,7 @@ public final class PlanUi {
     private static final int[] QBG = {0, Color.parseColor("#FEF2F2"), Color.parseColor("#EFF5FF"), Color.parseColor("#FFFBEB"), Color.parseColor("#F1F5F9")};
 
     public static void build(Activity a, LinearLayout c, Runnable refresh) {
-        c.addView(Ui.text(a, "Rencana & Habit", 26, Ui.NAVY, true));
-        c.addView(Ui.text(a, "Mulai hari dengan niat, kerjakan yang penting dulu, lalu bentuk satu kebiasaan kecil setiap hari.", 14, Ui.MUTED, false));
+        c.addView(Ui.hero(a, "Rencana & Habit", "Mulai hari dengan niat, kerjakan yang penting dulu, lalu bentuk satu kebiasaan kecil setiap hari.", R.drawable.il_tasks));
         intention(a, c, refresh);
         eisenhower(a, c, refresh);
         habits(a, c, refresh);

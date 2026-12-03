@@ -52,8 +52,7 @@ public class MeditationActivity extends Activity {
         LinearLayout c = Ui.column(this);
         int p = Ui.dp(this, 20);
         c.setPadding(p, Ui.dp(this, 28), p, Ui.dp(this, 40));
-        c.addView(Ui.text(this, "Ruang Meditasi", 26, Ui.NAVY, true));
-        c.addView(Ui.text(this, fromGuard ? "Kamu memilih berhenti sejenak. Itu bentuk kendali diri." : "Ambil napas, kembali fokus. Pilih latihan yang kamu butuhkan.", 14.5f, Ui.MUTED, false));
+        c.addView(Ui.hero(this, "Ruang Meditasi", fromGuard ? "Kamu memilih berhenti sejenak. Itu bentuk kendali diri." : "Ambil napas, kembali fokus. Pilih latihan yang kamu butuhkan.", R.drawable.il_mindful, true));
         for (Object[] md : MODES) {
             LinearLayout o = Ui.option(this, (String) md[1] + " · " + ((int) md[3] >= 60 ? ((int) md[3] / 60) + " mnt" : md[3] + " dtk"), (String) md[2], false);
             o.setOnClickListener(v -> start((String) md[0]));

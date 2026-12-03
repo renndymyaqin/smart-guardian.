@@ -397,7 +397,7 @@ public class GuardService extends Service {
                 NotificationManager nm = getSystemService(NotificationManager.class);
                 nm.createNotificationChannel(new NotificationChannel("sg_plan", "Jurnal pagi", NotificationManager.IMPORTANCE_DEFAULT));
                 PendingIntent pi = PendingIntent.getActivity(this, 5, new Intent(this, MorningActivity.class), PendingIntent.FLAG_IMMUTABLE);
-                nm.notify(4, new Notification.Builder(this, "sg_plan").setSmallIcon(R.drawable.ic_launcher)
+                nm.notify(4, new Notification.Builder(this, "sg_plan").setSmallIcon(R.drawable.ic_stat)
                         .setContentTitle("Selamat pagi, " + Store.name(this) + " ☀️")
                         .setContentText("Yuk tulis jurnal pagi: perasaan, syukur, dan niat hari ini.")
                         .setContentIntent(pi).setAutoCancel(true).build());
@@ -463,37 +463,7 @@ public class GuardService extends Service {
     }
 
     /** Kartu putih di tengah layar dengan ikon, judul dan keterangan. */
-    private LinearLayout baseCard(String icon, String title, String sub) {
-        LinearLayout card = Ui.column(this);
-        card.setBackground(Ui.round(Color.WHITE, Ui.dp(this, 26)));
-        card.setElevation(Ui.dp(this, 12));
-        int p = Ui.dp(this, 22);
-        card.setPadding(p, p, p, p);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-
-        TextView ic = Ui.text(this, icon, 30, Color.WHITE, false);
-        ic.setGravity(Gravity.CENTER);
-        ic.setBackground(Ui.gradient(this, 40));
-        int s = Ui.dp(this, 68);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
-        lp.gravity = Gravity.CENTER_HORIZONTAL;
-        ic.setLayoutParams(lp);
-        card.addView(ic);
-
-        TextView brand = Ui.text(this, "SMART GUARDIAN", 11, Ui.BLUE, true);
-        brand.setGravity(Gravity.CENTER);
-        brand.setLetterSpacing(0.15f);
-        brand.setPadding(0, Ui.dp(this, 10), 0, 0);
-        card.addView(brand);
-        TextView t = Ui.text(this, title, 22, Ui.NAVY, true);
-        t.setGravity(Gravity.CENTER);
-        card.addView(t);
-        TextView st = Ui.text(this, sub, 14, Ui.MUTED, false);
-        st.setGravity(Gravity.CENTER);
-        st.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 4));
-        card.addView(st);
-        return card;
-    }
+    private LinearLayout baseCard(String icon, String title, String sub) { return Cards.base(this, icon, title, sub); }
 
     /** Pertanyaan growth mindset: tombol aksi baru aktif setelah dijawab. */
     private void addQuestion(LinearLayout card, List<Button> acts) { Cards.question(this, card, acts); }
@@ -614,7 +584,7 @@ public class GuardService extends Service {
     private Notification runningNotif(String title, String text) {
         PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, "sg_run")
-                .setSmallIcon(R.drawable.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))

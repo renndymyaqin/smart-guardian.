@@ -75,11 +75,22 @@ public class MainActivity extends Activity {
         for (String[] t : TABS) {
             LinearLayout b = Ui.column(this);
             b.setGravity(Gravity.CENTER);
-            b.setLayoutParams(new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1f));
+            b.setLayoutParams(new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f));
             boolean on = t[0].equals(tab);
-            b.addView(Ui.text(this, t[1], 18, on ? Ui.BLUE : Color.parseColor("#7A86A3"), true));
-            b.addView(Ui.text(this, t[2], 11, on ? Ui.BLUE : Color.parseColor("#7A86A3"), on));
-            for (int i = 0; i < b.getChildCount(); i++) ((TextView) b.getChildAt(i)).setGravity(Gravity.CENTER);
+            android.widget.FrameLayout pill = new android.widget.FrameLayout(this);
+            if (on) pill.setBackground(Ui.round(Ui.SOFT, Ui.dp(this, 15)));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 30));
+            plp.gravity = Gravity.CENTER_HORIZONTAL;
+            pill.setLayoutParams(plp);
+            android.widget.ImageView ic = new android.widget.ImageView(this);
+            ic.setImageResource(navIcon(t[0]));
+            ic.setImageTintList(android.content.res.ColorStateList.valueOf(on ? Ui.BLUE : Color.parseColor("#7A86A3")));
+            pill.addView(ic, new android.widget.FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+            b.addView(pill);
+            TextView lb = Ui.text(this, t[2], 10.5f, on ? Ui.BLUE : Color.parseColor("#7A86A3"), on);
+            lb.setGravity(Gravity.CENTER);
+            lb.setPadding(0, Ui.dp(this, 2), 0, 0);
+            b.addView(lb);
             b.setOnClickListener(v -> { tab = t[0]; render(); content.scrollTo(0, 0); });
             nav.addView(b);
         }
@@ -98,11 +109,21 @@ public class MainActivity extends Activity {
         content.addView(c);
     }
 
-    private TextView title(LinearLayout c, String t, String sub) {
-        TextView h = Ui.text(this, t, 25, Ui.NAVY, true);
-        c.addView(h);
-        if (sub != null) c.addView(Ui.text(this, sub, 14, Ui.MUTED, false));
-        return h;
+    private void title(LinearLayout c, String t, String sub) {
+        int il = tab.equals("calm") ? R.drawable.il_mindful : tab.equals("ins") ? R.drawable.il_insights : tab.equals("quest") ? R.drawable.il_trophy
+                : tab.equals("me") ? R.drawable.il_hello : R.drawable.il_welcome;
+        c.addView(Ui.hero(this, t, sub, il));
+    }
+
+    private static int navIcon(String id) {
+        switch (id) {
+            case "plan": return R.drawable.nav_plan;
+            case "calm": return R.drawable.nav_calm;
+            case "ins": return R.drawable.nav_insights;
+            case "quest": return R.drawable.nav_quest;
+            case "me": return R.drawable.nav_profile;
+            default: return R.drawable.nav_home;
+        }
     }
 
     // ---------------- BERANDA ----------------
@@ -313,6 +334,7 @@ public class MainActivity extends Activity {
     // ---------------- QUESTS ----------------
     private void quests(LinearLayout c) {
         int xp = Store.xp(this), lvl = Store.level(this);
+        title(c, "Growth & Quests", "Misi kecil setiap hari. XP untuk usaha dan strategi, bukan untuk tidak memakai HP.");
         LinearLayout rank = Ui.blueCard(this);
         rank.addView(Ui.text(this, "GUARDIAN RANK · TOTAL " + xp + " XP", 11, Color.parseColor("#BAE6FD"), true));
         rank.addView(Ui.text(this, "Level " + String.format("%02d", lvl) + " " + Store.rank(lvl), 24, Color.WHITE, true));

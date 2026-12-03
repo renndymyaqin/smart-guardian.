@@ -43,9 +43,58 @@ public final class Ui {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
         t.setLineSpacing(0, 1.1f);
-        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        if (bold) {
+            if (sp >= 20) { t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); t.setLetterSpacing(-0.01f); }
+            else t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        }
         return t;
     }
+
+    /** Gambar ilustrasi (vector) dengan tinggi tetap. */
+    public static android.widget.ImageView img(Context c, int res, int hDp) {
+        android.widget.ImageView v = new android.widget.ImageView(c);
+        v.setImageResource(res);
+        v.setAdjustViewBounds(true);
+        v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(c, hDp));
+        v.setLayoutParams(lp);
+        return v;
+    }
+
+    /** Kepala halaman bergaya: latar gradasi lembut + ilustrasi. big=true untuk onboarding (gambar di atas). */
+    public static LinearLayout hero(Context c, String title, String sub, int illus, boolean big) {
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Color.parseColor("#DCEBFF"), Color.parseColor("#F5F9FF")});
+        bg.setCornerRadius(dp(c, 26));
+        int p = dp(c, 18);
+        if (big) {
+            LinearLayout h = column(c);
+            h.setBackground(bg);
+            h.setPadding(p, p, p, p);
+            h.setLayoutParams(fullW(c, 4));
+            h.addView(img(c, illus, 170));
+            TextView t = text(c, title, 25, NAVY, true);
+            t.setPadding(0, dp(c, 10), 0, dp(c, 2));
+            h.addView(t);
+            if (sub != null) h.addView(text(c, sub, 14.5f, MUTED, false));
+            return h;
+        }
+        LinearLayout h = row(c);
+        h.setBackground(bg);
+        h.setPadding(p, p, dp(c, 8), p);
+        h.setLayoutParams(fullW(c, 4));
+        LinearLayout col = column(c);
+        col.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(text(c, title, 22, NAVY, true));
+        if (sub != null) { TextView s = text(c, sub, 13.5f, MUTED, false); s.setPadding(0, dp(c, 4), 0, 0); col.addView(s); }
+        h.addView(col);
+        android.widget.ImageView iv = new android.widget.ImageView(c);
+        iv.setImageResource(illus);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 128), dp(c, 88)));
+        h.addView(iv);
+        return h;
+    }
+
+    public static LinearLayout hero(Context c, String title, String sub, int illus) { return hero(c, title, sub, illus, false); }
 
     public static TextView label(Context c, String s) {
         TextView t = text(c, s.toUpperCase(), 11, BLUE, true);

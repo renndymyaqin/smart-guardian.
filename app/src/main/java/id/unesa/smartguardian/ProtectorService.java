@@ -308,14 +308,7 @@ public class ProtectorService extends AccessibilityService {
         c.setPadding(p, p, p, p);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        TextView ic = Ui.text(this, "🛡", 30, Color.WHITE, false);
-        ic.setGravity(Gravity.CENTER);
-        ic.setBackground(Ui.gradient(this, 40));
-        int s = Ui.dp(this, 68);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(s, s);
-        ilp.gravity = Gravity.CENTER_HORIZONTAL;
-        ic.setLayoutParams(ilp);
-        c.addView(ic);
+        c.addView(Cards.art(this, "🛡"));
         TextView brand = Ui.text(this, "SMART GUARDIAN", 11, Ui.BLUE, true);
         brand.setGravity(Gravity.CENTER);
         brand.setPadding(0, Ui.dp(this, 10), 0, 0);

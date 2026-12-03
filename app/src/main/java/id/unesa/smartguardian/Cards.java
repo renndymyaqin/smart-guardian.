@@ -29,14 +29,7 @@ public final class Cards {
         card.setPadding(p, p, p, p);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        TextView ic = Ui.text(c, icon, 30, Color.WHITE, false);
-        ic.setGravity(Gravity.CENTER);
-        ic.setBackground(Ui.gradient(c, 40));
-        int s = Ui.dp(c, 68);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
-        lp.gravity = Gravity.CENTER_HORIZONTAL;
-        ic.setLayoutParams(lp);
-        card.addView(ic);
+        card.addView(art(c, icon));
 
         TextView brand = Ui.text(c, "SMART GUARDIAN", 11, Ui.BLUE, true);
         brand.setGravity(Gravity.CENTER);
@@ -51,6 +44,31 @@ public final class Cards {
         st.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 4));
         card.addView(st);
         return card;
+    }
+
+    /** Ilustrasi kartu sesuai jenis kejadian; emoji lain tampil dalam lingkaran gradasi. */
+    public static View art(Context c, String icon) {
+        int res = 0;
+        switch (icon) {
+            case "🌱": res = R.drawable.il_habit; break;
+            case "🧭": case "⏸": case "🔒": res = R.drawable.il_block; break;
+            case "🛡": case "⛔": case "🚫": res = R.drawable.il_privacy; break;
+            case "🌀": res = R.drawable.il_doom; break;
+            case "☀️": res = R.drawable.il_journal; break;
+            case "🚶": case "🤸": case "🌤": case "🧭 ": res = R.drawable.il_walk; break;
+            case "📖": case "✏️": res = R.drawable.il_journal; break;
+            case "🏠": case "💬": res = R.drawable.il_hello; break;
+            case "⏱": res = R.drawable.il_trophy; break;
+        }
+        if (res != 0) return Ui.img(c, res, 128);
+        TextView ic = Ui.text(c, icon, 30, Color.WHITE, false);
+        ic.setGravity(Gravity.CENTER);
+        ic.setBackground(Ui.gradient(c, 40));
+        int s = Ui.dp(c, 68);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        ic.setLayoutParams(lp);
+        return ic;
     }
 
     /** Pertanyaan growth mindset (4 pilihan diacak). Tombol aksi baru aktif setelah dijawab. */
