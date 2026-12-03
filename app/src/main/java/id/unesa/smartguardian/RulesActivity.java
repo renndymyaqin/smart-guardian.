@@ -113,13 +113,20 @@ public class RulesActivity extends Activity {
         t.addView(Ui.text(this, "Tingkat 1 · Kesadaran (" + tier[0] / 60000 + " mnt): kartu di tengah layar + pertanyaan pola pikir", 14, Ui.NAVY, false));
         t.addView(Ui.text(this, "Tingkat 2 · Alternatif (" + tier[1] / 60000 + " mnt): ajakan ke ruang meditasi atau kembali ke tugas", 14, Ui.NAVY, false));
         t.addView(Ui.text(this, "Tingkat 3 · Jeda disepakati (" + tier[2] / 60000 + " mnt): aplikasi dijeda " + Store.pauseMin(this) + " menit", 14, Ui.NAVY, false));
-        Switch sw = new Switch(this);
-        sw.setText("Mode demo untuk presentasi (1, 2, 3 menit)");
-        sw.setTextColor(Ui.NAVY);
-        sw.setChecked(Store.demo(this));
-        sw.setPadding(0, Ui.dp(this, 12), 0, 0);
-        sw.setOnCheckedChangeListener((x, v) -> { Store.setDemo(this, v); render(); });
-        t.addView(sw);
+        TextView sl = Ui.text(this, "Jarak antar pengingat (menit):", 13, Ui.MUTED, false);
+        sl.setPadding(0, Ui.dp(this, 10), 0, 0);
+        t.addView(sl);
+        LinearLayout sr = Ui.row(this);
+        for (int m : new int[]{1, 3, 5, 10, 15}) {
+            Button bt = Ui.button(this, m + "", Store.step(this) == m);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(Ui.dp(this, 3), Ui.dp(this, 6), Ui.dp(this, 3), 0);
+            bt.setLayoutParams(lp);
+            bt.setOnClickListener(v -> { Store.setStep(this, m); render(); });
+            sr.addView(bt);
+        }
+        t.addView(sr);
+        t.addView(Ui.text(this, "Bawaan 1 menit: pengingat langsung muncul di menit 1, 2, lalu jeda di menit 3.", 12.5f, Ui.MUTED, false));
         t.addView(Ui.text(this, "Lama jeda tingkat 3:", 13, Ui.MUTED, false));
         LinearLayout pr = Ui.row(this);
         for (int m : new int[]{1, 5, 10, 15, 30}) {
@@ -174,7 +181,7 @@ public class RulesActivity extends Activity {
         dn.addView(lk);
         fc.addView(dn);
         fc.addView(Ui.text(this, "Video/foto dewasa tanpa tulisan tidak bisa dikenali dari teks. Di aplikasi yang banyak konten seperti itu, mode ketat memblokir aplikasinya sepenuhnya (bisa dibuka 15 menit dengan PIN).", 12.5f, Ui.MUTED, false));
-        boolean dm = Store.demo(this);
+        int dm = Store.step(this);
         fc.addView(Ui.text(this, "Doomscrolling = " + ContentMonitor.minSwipes(dm) + "+ geseran dalam " + ContentMonitor.windowMs(dm) / 60000
                 + " menit dengan konten mayoritas bukan positif. Konten edukatif, ibadah, olahraga, dan keterampilan tidak memakan batas harian dan tidak memicu pengingat.", 13, Ui.MUTED, false));
         if (!ProtectorService.active(this))
@@ -209,7 +216,7 @@ public class RulesActivity extends Activity {
             if (Store.limits(this).isEmpty()) { Toast.makeText(this, "Pilih minimal satu aplikasi dan batas hariannya.", Toast.LENGTH_LONG).show(); return; }
             boolean first = Store.agreedAt(this).isEmpty();
             Store.setAgreed(this, who.getText().toString().trim().isEmpty() ? Store.name(this) : who.getText().toString().trim());
-            Store.log(this, "Kesepakatan disimpan: " + Store.limits(this).size() + " aplikasi diberi batas harian, jeda " + Store.pauseMin(this) + " mnt" + (Store.demo(this) ? " (mode demo)" : ""));
+            Store.log(this, "Kesepakatan disimpan: " + Store.limits(this).size() + " aplikasi diberi batas harian, jeda " + Store.pauseMin(this) + " mnt" + ", pengingat tiap " + Store.step(this) + " mnt");
             if (!Perms.all(this)) { Toast.makeText(this, "Lengkapi izin di Profil → Izin agar penjaga bisa bekerja.", Toast.LENGTH_LONG).show(); }
             else { Store.setEnabled(this, true); startForegroundService(new Intent(this, GuardService.class)); }
             if (first) Store.addXp(this, 30);

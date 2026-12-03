@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
         int hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         String greet = hr < 11 ? "Selamat pagi" : hr < 15 ? "Selamat siang" : hr < 18 ? "Selamat sore" : "Selamat malam";
         boolean on = Store.enabled(this) && Perms.all(this);
-        TextView st = Ui.text(this, on ? "●  Penjaga aktif" + (Store.demo(this) ? " · mode demo" : "") : "○  Penjaga belum aktif", 12.5f, on ? Ui.OK : Ui.WARN, true);
+        TextView st = Ui.text(this, on ? "●  Penjaga aktif" + (" · pengingat tiap " + Store.step(this) + " mnt") : "○  Penjaga belum aktif", 12.5f, on ? Ui.OK : Ui.WARN, true);
         c.addView(st);
         title(c, greet + ", " + Store.name(this), "Siap mengendalikan hari digitalmu?");
 

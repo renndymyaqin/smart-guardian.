@@ -180,7 +180,7 @@ public class ProtectorService extends AccessibilityService {
         if (!newItem || !ContentMonitor.swipe(pkg, v.kind, now)) return;
         Store.inc(this, v.kind == ContentMonitor.POSITIVE ? "cPos" : v.kind == ContentMonitor.NEGATIVE ? "cNeg" : "cNeu");
         if (!Store.doomOn(this)) return;
-        boolean demo = Store.demo(this);
+        int demo = Store.step(this);
         int[] w = ContentMonitor.window(now, ContentMonitor.windowMs(demo));
         if (w[0] >= ContentMonitor.minSwipes(demo) && w[1] * 2 < w[0] && now - lastDoom > ContentMonitor.cooldownMs(demo)) {
             lastDoom = now;
@@ -255,7 +255,7 @@ public class ProtectorService extends AccessibilityService {
         attach(c, null);
     }
 
-    private void showDoom(int[] w, String pkg, boolean demo) {
+    private void showDoom(int[] w, String pkg, int demo) {
         long mins = ContentMonitor.windowMs(demo) / 60_000L;
         LinearLayout c = Cards.base(this, "🌀", "Terdeteksi doomscrolling",
                 "Kamu menggeser " + w[0] + " konten di " + Usage.label(this, pkg) + " dalam " + mins + " menit terakhir, dan sebagian besar bukan konten positif.");

@@ -45,9 +45,10 @@ public final class Store {
     // ---------- aturan pemakaian ----------
     public static boolean enabled(Context c) { return p(c).getBoolean("enabled", false); }
     public static void setEnabled(Context c, boolean v) { p(c).edit().putBoolean("enabled", v).apply(); }
-    public static boolean demo(Context c) { return p(c).getBoolean("demo", true); }
-    public static void setDemo(Context c, boolean v) { p(c).edit().putBoolean("demo", v).apply(); }
-    public static int pauseMin(Context c) { return p(c).getInt("pauseMin", 5); }
+    /** Jarak antar tingkat pengingat (menit). Bawaan 1 menit: tingkat 1, 2, 3 muncul di menit 1, 2, 3. */
+    public static int step(Context c) { return p(c).getInt("step", 1); }
+    public static void setStep(Context c, int v) { p(c).edit().putInt("step", v).apply(); }
+    public static int pauseMin(Context c) { return p(c).getInt("pauseMin", 1); }
     public static void setPauseMin(Context c, int v) { p(c).edit().putInt("pauseMin", v).apply(); }
     public static String pin(Context c) { return p(c).getString("pin", ""); }
     public static void setPin(Context c, String v) { p(c).edit().putString("pin", v).apply(); }
@@ -74,8 +75,8 @@ public final class Store {
 
     /** Ambang pemakaian tanpa jeda untuk tingkat 1, 2, 3. */
     public static long[] tiersMs(Context c) {
-        if (demo(c)) return new long[]{60_000L, 120_000L, 180_000L};
-        return new long[]{40 * 60_000L, 55 * 60_000L, 70 * 60_000L};
+        long s = step(c) * 60_000L;
+        return new long[]{s, 2 * s, 3 * s};
     }
 
     // ---------- statistik harian ----------

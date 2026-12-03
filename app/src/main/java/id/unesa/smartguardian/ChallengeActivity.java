@@ -46,7 +46,7 @@ public class ChallengeActivity extends Activity implements SensorEventListener {
             {"draw", "✏️", "Menggambar / menulis tangan", "Gambar benda di sekitarmu atau tulis jurnal di buku tulis.", 15, 45},
             {"sky", "🌤", "Lima hal di sekitarmu", "Duduk di luar, amati 5 hal yang kamu lihat, 4 yang kamu dengar, 3 yang bisa disentuh.", 5, 25},
             {"quest", "🧭", "Curiosity quest", null, 20, 60},
-            {"demo", "⏱", "Uji coba 1 menit (mode demo)", "Versi singkat untuk presentasi.", 1, 10}
+            {"demo", "⏱", "Uji coba 1 menit", "Versi singkat untuk mencoba alurnya.", 1, 10}
     };
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -97,7 +97,6 @@ public class ChallengeActivity extends Activity implements SensorEventListener {
         int doneToday = Store.stat(this, "offline");
         if (doneToday > 0) c.addView(Ui.text(this, "✓ " + doneToday + " tantangan selesai hari ini", 14, Ui.OK, true));
         for (Object[] o : LIST) {
-            if (o[0].equals("demo") && !Store.demo(this)) continue;
             LinearLayout k = Ui.card(this);
             LinearLayout r = Ui.row(this);
             TextView t = Ui.text(this, o[1] + "  " + o[2], 16, Ui.NAVY, true);

@@ -25,7 +25,7 @@ public class MeditationActivity extends Activity {
             {"napas", "Napas 4–6", "Tarik 4 detik, hembuskan 6 detik. Cocok untuk reset cepat.", 60, new int[]{4, 0, 6, 0}},
             {"kotak", "Box breathing", "Tarik, tahan, hembus, tahan masing-masing 4 detik.", 96, new int[]{4, 4, 4, 4}},
             {"scan", "Body scan", "Sadari tubuh dari kepala sampai kaki sambil bernapas pelan.", 150, new int[]{4, 0, 6, 0}},
-            {"demo", "Reset kilat", "Versi 30 detik untuk demonstrasi.", 30, new int[]{4, 0, 6, 0}}
+            {"demo", "Reset kilat", "Napas cepat 30 detik saat butuh tenang segera.", 30, new int[]{4, 0, 6, 0}}
     };
     static final String[] SCAN = {"Rasakan dahi dan rahangmu, biarkan mengendur.", "Turunkan bahu, lepaskan ketegangan.", "Rasakan napas di dada dan perut.",
             "Sadari tangan dan jari-jarimu.", "Rasakan kaki menyentuh lantai.", "Kembali ke napas. Kamu aman di sini."};

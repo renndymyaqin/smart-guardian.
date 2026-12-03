@@ -261,8 +261,8 @@ public final class ContentMonitor {
         return lastKind == POSITIVE;                 // menonton satu video/artikel positif
     }
 
-    // ambang (mode demo lebih cepat untuk presentasi)
-    public static long windowMs(boolean demo) { return demo ? 2 * 60_000L : 15 * 60_000L; }
-    public static int minSwipes(boolean demo) { return demo ? 15 : 80; }
-    public static long cooldownMs(boolean demo) { return demo ? 90_000L : 15 * 60_000L; }
+    // ambang doomscrolling mengikuti jarak pengingat (step menit): step 1 → 15 geseran dalam 2 menit
+    public static long windowMs(int step) { return 2L * step * 60_000L; }
+    public static int minSwipes(int step) { return 15 * step; }
+    public static long cooldownMs(int step) { return 90_000L * step; }
 }

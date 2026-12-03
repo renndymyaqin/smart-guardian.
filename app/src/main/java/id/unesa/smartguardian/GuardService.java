@@ -293,7 +293,7 @@ public class GuardService extends Service {
     }
 
     private void resetIfIdle(long now) {
-        long gap = Store.demo(this) ? 30_000L : 120_000L;
+        long gap = Math.max(30_000L, Store.step(this) * 30_000L);
         if (lastLimitedSeen > 0 && now - lastLimitedSeen > gap && pauseUntil == 0) { contMs = 0; tierShown = 0; }
     }
 
