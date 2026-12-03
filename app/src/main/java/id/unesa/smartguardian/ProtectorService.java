@@ -89,9 +89,18 @@ public class ProtectorService extends AccessibilityService {
             if (ContentMonitor.isFiltered(pkg)) content(e, pkg);
             return;
         }
-        if (!protecting()) return;
+        if (!protecting() && !(Store.dnsLocked(this) && Store.filterOn(this))) return;
 
         String text = screenText();
+        // Filter DNS keluarga yang sudah dipasang dijaga PIN (mencegah filter situs dewasa dicopot)
+        if (Store.dnsLocked(this) && Store.filterOn(this) && !Store.uninstallAllowed(this)
+                && (text.contains("dns pribadi") || text.contains("private dns")) && (text.contains("adguard") || text.contains("cleanbrowsing") || text.contains("family"))) {
+            Store.log(this, "Percobaan mengubah DNS keluarga dicegah");
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            show();
+            return;
+        }
+        if (!protecting()) return;
         if (!text.contains("smart guardian")) return;
         boolean hit = containsAny(text, ALWAYS) || (AdminReceiver.active(this) && containsAny(text, ADMIN)) || (Perms.all(this) && containsAny(text, PERMISSION));
         if (!hit) return;
@@ -125,6 +134,29 @@ public class ProtectorService extends AccessibilityService {
             performGlobalAction(GLOBAL_ACTION_HOME);
             showStrict(pkg);
             return;
+        }
+
+        // Browser: periksa alamat situs (situs dewasa, atau X/Telegram/Reddit versi web saat mode ketat)
+        if (ContentMonitor.isBrowser(pkg)) {
+            String url = readUrl();
+            int uv = ContentMonitor.urlVerdict(url, Store.strictOn(this));
+            if (uv == ContentMonitor.STRICT_SITE && now > strictOkUntil) {
+                Store.inc(this, "strict");
+                Store.log(this, "Mode ketat: " + ContentMonitor.host(url) + " di browser diblokir");
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                showStrict(pkg, ContentMonitor.host(url) + " (lewat browser)");
+                return;
+            }
+            if (uv == ContentMonitor.ADULT && Store.filterOn(this)) {
+                ContentMonitor.Verdict bv = new ContentMonitor.Verdict();
+                bv.kind = ContentMonitor.ADULT;
+                bv.reason = "Situs atau pencarian dewasa (" + ContentMonitor.host(url) + ")";
+                Store.inc(this, "adult");
+                Store.log(this, "Situs dewasa diblokir: " + ContentMonitor.host(url));
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                showContentBlock(bv, pkg);
+                return;
+            }
         }
 
         String text = screenText();
@@ -167,9 +199,11 @@ public class ProtectorService extends AccessibilityService {
 
     private long strictOkUntil = 0;
 
-    private void showStrict(String pkg) {
+    private void showStrict(String pkg) { showStrict(pkg, Usage.label(this, pkg)); }
+
+    private void showStrict(String pkg, String name) {
         LinearLayout c = Cards.base(this, "🚫", "Mode ketat aktif",
-                Usage.label(this, pkg) + " diblokir penuh karena banyak konten dewasa yang tidak berteks sehingga tidak bisa disaring satu per satu.");
+                name + " diblokir penuh karena banyak konten dewasa yang tidak berteks sehingga tidak bisa disaring satu per satu.");
         List<Button> acts = new ArrayList<>();
         Button out = Ui.button(this, "Oke, kembali", true);
         out.setOnClickListener(x -> { hide(); graceUntil = System.currentTimeMillis() + 1500; });
@@ -270,6 +304,19 @@ public class ProtectorService extends AccessibilityService {
     private static boolean containsAny(String s, String[] keys) {
         for (String k : keys) if (s.contains(k)) return true;
         return false;
+    }
+
+    /** Teks bilah alamat browser (URL atau kata yang sedang dicari). */
+    private String readUrl() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return "";
+        for (String id : ContentMonitor.URL_BAR_IDS) {
+            try {
+                java.util.List<AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByViewId(id);
+                if (l != null) for (AccessibilityNodeInfo n : l) if (n != null && n.getText() != null && n.getText().length() > 0) return n.getText().toString();
+            } catch (Exception ignored) { }
+        }
+        return "";
     }
 
     private String screenText() {

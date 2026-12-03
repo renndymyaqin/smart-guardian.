@@ -156,6 +156,23 @@ public class RulesActivity extends Activity {
         f3.setChecked(Store.strictOn(this));
         f3.setOnCheckedChangeListener((x, v) -> { Store.setStrictOn(this, v); Store.log(this, "Mode ketat: " + (v ? "aktif" : "mati")); });
         fc.addView(f3);
+        // Filter DNS keluarga: memblokir situs dewasa di semua browser dan aplikasi
+        LinearLayout dn = Ui.column(this);
+        dn.setPadding(0, Ui.dp(this, 12), 0, 0);
+        dn.addView(Ui.text(this, Store.dnsLocked(this) ? "✓ Filter DNS keluarga terpasang & dikunci" : "Lapisan tambahan: filter DNS keluarga", 14.5f, Store.dnsLocked(this) ? Ui.OK : Ui.NAVY, true));
+        dn.addView(Ui.text(this, "Memblokir ribuan situs dewasa di semua browser (Chrome, dll.) dan mengaktifkan SafeSearch, tanpa membaca isi layar. Caranya: Pengaturan → Koneksi → Pengaturan koneksi lainnya → DNS Pribadi → pilih \"Nama host penyedia DNS pribadi\" → tempel: family.adguard-dns.com", 12.5f, Ui.MUTED, false));
+        Button cp = Ui.button(this, "Salin alamat DNS & buka Pengaturan", false);
+        cp.setOnClickListener(v -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("dns", "family.adguard-dns.com"));
+            Toast.makeText(this, "Tersalin: family.adguard-dns.com — tempel di DNS Pribadi", Toast.LENGTH_LONG).show();
+            try { startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)); } catch (Exception ex) { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); }
+        });
+        dn.addView(cp);
+        Button lk = Ui.button(this, Store.dnsLocked(this) ? "Buka kunci DNS" : "Sudah dipasang, kunci dengan PIN", !Store.dnsLocked(this));
+        lk.setOnClickListener(v -> { Store.setDnsLocked(this, !Store.dnsLocked(this)); Store.log(this, "Kunci DNS keluarga: " + (Store.dnsLocked(this) ? "aktif" : "mati")); render(); });
+        dn.addView(lk);
+        fc.addView(dn);
         fc.addView(Ui.text(this, "Video/foto dewasa tanpa tulisan tidak bisa dikenali dari teks. Di aplikasi yang banyak konten seperti itu, mode ketat memblokir aplikasinya sepenuhnya (bisa dibuka 15 menit dengan PIN).", 12.5f, Ui.MUTED, false));
         boolean dm = Store.demo(this);
         fc.addView(Ui.text(this, "Doomscrolling = " + ContentMonitor.minSwipes(dm) + "+ geseran dalam " + ContentMonitor.windowMs(dm) / 60000

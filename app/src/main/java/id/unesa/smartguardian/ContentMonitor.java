@@ -47,6 +47,55 @@ public final class ContentMonitor {
         return false;
     }
 
+    // ---------------- browser: baca alamat situs ----------------
+    public static final String[] URL_BAR_IDS = {
+            "com.android.chrome:id/url_bar", "com.chrome.beta:id/url_bar", "com.brave.browser:id/url_bar",
+            "com.microsoft.emmx:id/url_bar", "com.kiwibrowser.browser:id/url_bar", "com.sec.android.app.sbrowser:id/location_bar_edit_text",
+            "org.mozilla.firefox:id/mozac_browser_toolbar_url_view", "org.mozilla.firefox:id/url_bar_title", "com.opera.browser:id/url_field",
+            "com.opera.mini.native:id/url_field", "com.mi.globalbrowser:id/url", "com.UCMobile.intl:id/url", "com.duckduckgo.mobile.android:id/omnibarTextInput",
+            "com.vivo.browser:id/search_text", "com.heytap.browser:id/url_bar"
+    };
+    private static final String[] BROWSERS = {"com.android.chrome", "com.chrome", "org.mozilla", "com.sec.android.app.sbrowser", "com.opera", "com.ucmobile",
+            "com.uc.browser", "com.brave.browser", "com.microsoft.emmx", "com.mi.globalbrowser", "com.vivo.browser", "com.heytap.browser", "com.duckduckgo", "com.kiwibrowser"};
+    public static boolean isBrowser(String pkg) { for (String b : BROWSERS) if (pkg.startsWith(b)) return true; return false; }
+
+    private static final String[] ADULT_DOMAINS = {
+            "pornhub", "xvideos", "xnxx", "xhamster", "redtube", "youporn", "spankbang", "eporner", "tube8", "porntrex", "txxx",
+            "onlyfans", "fansly", "chaturbate", "stripchat", "bongacams", "cam4", "livejasmin", "myfreecams", "javhd", "javlibrary",
+            "missav", "jable", "hanime", "nhentai", "rule34", "e-hentai", "hentaihaven", "bokep", "nonton-bokep", "simontok",
+            "avtub", "indoxxi", "pemersatubangsa", "xxx", "porn", "nsfw", "erome", "motherless", "camwhores", "thisvid",
+            "fapello", "coomer", "kemono", "f95zone", "18plus", "javhd", "javmost", "javguru"
+    };
+    private static final String[] STRICT_DOMAINS = {"x.com", "twitter.com", "t.co", "t.me", "telegram.org", "telegram.me", "reddit.com", "redd.it",
+            "tumblr.com", "michat"};
+
+    /** Ambil nama domain dari teks bilah alamat (dengan atau tanpa https://). */
+    public static String host(String url) {
+        String u = url.trim().toLowerCase(Locale.ROOT);
+        int i = u.indexOf("://"); if (i >= 0) u = u.substring(i + 3);
+        int j = u.indexOf('/'); if (j >= 0) u = u.substring(0, j);
+        if (u.startsWith("www.")) u = u.substring(4);
+        if (u.startsWith("m.")) u = u.substring(2);
+        if (u.startsWith("mobile.")) u = u.substring(7);
+        return u;
+    }
+
+    public static final int STRICT_SITE = 5;
+
+    /** Penilaian alamat situs: ADULT, STRICT_SITE (bila mode ketat), atau NEUTRAL. */
+    public static int urlVerdict(String url, boolean strict) {
+        if (url == null || url.trim().isEmpty()) return NEUTRAL;
+        String h = host(url);
+        String full = url.toLowerCase(Locale.ROOT);
+        for (String d : ADULT_DOMAINS) if (h.contains(d)) return ADULT;
+        // kata kunci dewasa di alamat atau kolom pencarian (mis. google.com/search?q=bokep)
+        String norm = normalize(full.replace('+', ' ').replace("%20", " ").replace('=', ' ').replace('&', ' ').replace('?', ' '), false);
+        String leet = normalize(full.replace('+', ' ').replace('=', ' ').replace('&', ' ').replace('?', ' '), true);
+        for (String w : ADULT_W) if (norm.contains(" " + w + " ") || leet.contains(" " + w + " ")) return ADULT;
+        if (strict) for (String d : STRICT_DOMAINS) if (h.equals(d) || h.endsWith("." + d) || h.startsWith(d)) return STRICT_SITE;
+        return NEUTRAL;
+    }
+
     public static boolean isFiltered(String pkg) {
         if (isFeed(pkg)) return true;
         for (String p : FILTER_ONLY) if (pkg.contains(p)) return true;
