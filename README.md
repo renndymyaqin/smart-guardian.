@@ -5,6 +5,8 @@ Aplikasi ini menjalankan model **Smart Guardian** dari artikel Briliant (2026) l
 ## Fitur
 | Fitur | Isi |
 |---|---|
+| **Splash & kenalan awal** | layar pembuka beranimasi, lalu pertanyaan pendekatan: usia, gangguan yang dihadapi, pemakaian HP, latihan 3 napas sadar ("mari berkesadaran"), dan jurnal pagi pertama |
+| **Pop-up jurnal pagi** | setiap hari saat HP/aplikasi pertama dipakai pagi hari (04.00–14.00) muncul kartu di tengah layar: perasaan, rasa syukur, "kamu mau apa hari ini?", dan langkah kecil pertama (otomatis jadi tugas Q1). Bisa ditunda 1 jam |
 | **Onboarding** | nama, persetujuan privasi, izin, tujuan, tes minat RIASEC 12 butir → arketipe + radar minat |
 | **Aturan pemakaian** | tiap aplikasi diberi **batas harian** (15–180 menit) yang **disepakati** pengguna dan pendamping (nama + PIN). Batas hanya bisa diubah dengan PIN |
 | **Blokir di tengah layar** | saat batas harian habis, aplikasi dikunci sampai besok. Kartu muncul **di tengah layar** dengan latar gelap, berisi **pertanyaan growth mindset** yang wajib dijawab dulu, lalu tombol **Masuk ruang meditasi** |

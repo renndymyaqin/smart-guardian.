@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         if (content == null) return;
         if (Store.enabled(this) && Perms.all(this)) startForegroundService(new Intent(this, GuardService.class));
         // Pertama kali dibuka hari ini dan niat belum diisi → langsung ke tab Rencana
-        if (!Planner.hasIntention(this) && !Store.p(this).getBoolean("asked" + Store.today(), false)
+        if (!Planner.hasIntention(this) && !Store.shouldAskMorning(this) && !Store.p(this).getBoolean("asked" + Store.today(), false)
                 && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= 4) {
             Store.p(this).edit().putBoolean("asked" + Store.today(), true).apply();
             tab = "plan";
@@ -392,6 +392,21 @@ public class MainActivity extends Activity {
         mm.addView(Ui.text(this, g + f == 0 ? "Belum ada data. Jawab pertanyaan refleksi atau tulis jurnal." : g + " jawaban bertumbuh · " + f + " jawaban cenderung tetap", 13.5f, Ui.MUTED, false));
         if (g + f > 0) mm.addView(Ui.bar(this, g / (float) (g + f), Ui.OK));
         c.addView(mm);
+
+        // Tentang kamu (dari kenalan awal)
+        LinearLayout ab = Ui.card(this);
+        ab.addView(Ui.text(this, "Tentang kamu", 15, Ui.NAVY, true));
+        StringBuilder tr = new StringBuilder();
+        for (String[] x : OnboardingActivity.TROUBLES) if (Store.troubles(this).contains(x[0])) tr.append(tr.length() > 0 ? ", " : "").append(x[1].toLowerCase());
+        StringBuilder us = new StringBuilder();
+        for (String[] x : OnboardingActivity.USES) if (Store.uses(this).contains(x[0])) us.append(us.length() > 0 ? ", " : "").append(x[1].toLowerCase());
+        ab.addView(Ui.text(this, "Usia: " + (Store.age(this).isEmpty() ? "-" : Store.age(this)), 13.5f, Ui.MUTED, false));
+        ab.addView(Ui.text(this, "Tantangan: " + (tr.length() == 0 ? "-" : tr), 13.5f, Ui.MUTED, false));
+        ab.addView(Ui.text(this, "Pakai HP untuk: " + (us.length() == 0 ? "-" : us), 13.5f, Ui.MUTED, false));
+        Button mj = Ui.button(this, Store.morningDone(this) ? "✓ Jurnal pagi hari ini sudah ditulis" : "Tulis jurnal pagi", !Store.morningDone(this));
+        mj.setOnClickListener(v -> startActivity(new Intent(this, MorningActivity.class)));
+        ab.addView(mj);
+        c.addView(ab);
 
         JSONArray j = Store.journal(this);
         LinearLayout jl = Ui.card(this);

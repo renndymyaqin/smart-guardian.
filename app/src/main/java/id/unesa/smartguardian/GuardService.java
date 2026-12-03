@@ -57,7 +57,7 @@ public class GuardService extends Service {
     private static final long REFRESH = 30_000L;
     private static final long EMERGENCY_MS = 5 * 60_000L;
 
-    private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4, K_PROTECT = 5, K_CHAL = 6;
+    private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4, K_PROTECT = 5, K_CHAL = 6, K_MORNING = 7;
     private long protectOkUntil = 0;
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -140,7 +140,8 @@ public class GuardService extends Service {
         if (guardScreen(now)) return;
         if (overlayKind == K_PROTECT) hide();
         ChallengeActivity.complete(this);
-        morningPrompt();
+        if (overlayKind == K_MORNING) return;           // pop-up jurnal pagi tetap tampil sampai dipilih
+        if (morningPrompt(now)) return;
         if (now - lastPosFlush > 15_000L) flushPos(now);
 
         // Tantangan offline berjalan → media sosial & aplikasi berbatas dikunci
@@ -384,21 +385,39 @@ public class GuardService extends Service {
         show(card, K_LIMIT, pkg);
     }
 
-    /** Sekali sehari: ajak mengisi niat pagi dan daftar tugas. */
-    private void morningPrompt() {
-        String k = "mp" + Store.today();
-        if (Store.p(this).getBoolean(k, false) || Planner.hasIntention(this)) return;
-        if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 5) return;
-        Store.p(this).edit().putBoolean(k, true).apply();
-        try {
-            NotificationManager nm = getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel("sg_plan", "Niat pagi", NotificationManager.IMPORTANCE_DEFAULT));
-            PendingIntent pi = PendingIntent.getActivity(this, 5, new Intent(this, MainActivity.class).putExtra("tab", "plan"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            nm.notify(4, new Notification.Builder(this, "sg_plan").setSmallIcon(R.drawable.ic_launcher)
-                    .setContentTitle(Store.name(this) + ", kamu mau apa hari ini?")
-                    .setContentText("Tulis niat dan tugas pentingmu, lalu jalankan habit kecilmu.")
-                    .setContentIntent(pi).setAutoCancel(true).build());
-        } catch (Exception ignored) { }
+    private long lastMorningPop = 0;
+
+    /** Pop-up jurnal pagi di tengah layar: muncul saat HP pertama dipakai pagi hari (diulang tiap 1 jam bila ditunda). */
+    private boolean morningPrompt(long now) {
+        if (!Store.shouldAskMorning(this) || now - lastMorningPop < 60 * 60_000L) return false;
+        if (fg == null || fg.equals(getPackageName())) return false;
+        lastMorningPop = now;
+        if (!Perms.overlay(this)) {
+            try {
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                nm.createNotificationChannel(new NotificationChannel("sg_plan", "Jurnal pagi", NotificationManager.IMPORTANCE_DEFAULT));
+                PendingIntent pi = PendingIntent.getActivity(this, 5, new Intent(this, MorningActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                nm.notify(4, new Notification.Builder(this, "sg_plan").setSmallIcon(R.drawable.ic_launcher)
+                        .setContentTitle("Selamat pagi, " + Store.name(this) + " ☀️")
+                        .setContentText("Yuk tulis jurnal pagi: perasaan, syukur, dan niat hari ini.")
+                        .setContentIntent(pi).setAutoCancel(true).build());
+            } catch (Exception ignored) { }
+            return false;
+        }
+        LinearLayout card = baseCard("☀️", "Selamat pagi, " + Store.name(this) + "!",
+                "Sebelum mulai scroll, yuk luangkan 1 menit untuk jurnal pagi: bagaimana perasaanmu, apa yang kamu syukuri, dan kamu mau apa hari ini.");
+        TextView q = Ui.text(this, "\u201C" + MorningJournal.AFFIRM[(int) (Math.random() * MorningJournal.AFFIRM.length)] + "\u201D", 14, Ui.BLUE, true);
+        q.setGravity(Gravity.CENTER);
+        q.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        card.addView(q);
+        Button write = Ui.button(this, "Tulis jurnal pagi", true);
+        write.setOnClickListener(v -> { hide(); MorningActivity.open(this); });
+        card.addView(write);
+        Button later = Ui.button(this, "Nanti saja (1 jam lagi)", false);
+        later.setOnClickListener(v -> { Store.snoozeMorning(this, 60 * 60_000L); hide(); });
+        card.addView(later);
+        show(card, K_MORNING, fg);
+        return true;
     }
 
     private long posMs(String pkg) { return Store.posMs(this, pkg) + posPending.getOrDefault(pkg, 0L); }

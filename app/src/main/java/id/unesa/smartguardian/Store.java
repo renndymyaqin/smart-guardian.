@@ -152,4 +152,21 @@ public final class Store {
     public static void startChallenge(Context c, String id, long ms) { p(c).edit().putString("chId", id).putLong("chEnd", System.currentTimeMillis() + ms).putLong("chStart", System.currentTimeMillis()).apply(); }
     public static long chStart(Context c) { return p(c).getLong("chStart", 0); }
     public static void stopChallenge(Context c) { p(c).edit().putString("chId", "").putLong("chEnd", 0).apply(); }
+
+    // ---------- kenalan awal ----------
+    public static String age(Context c) { return p(c).getString("age", ""); }
+    public static void setAge(Context c, String v) { p(c).edit().putString("age", v).apply(); }
+    public static Set<String> troubles(Context c) { return new HashSet<>(p(c).getStringSet("troubles", new HashSet<>())); }
+    public static void setTroubles(Context c, Set<String> s) { p(c).edit().putStringSet("troubles", new HashSet<>(s)).apply(); }
+    public static Set<String> uses(Context c) { return new HashSet<>(p(c).getStringSet("uses", new HashSet<>())); }
+    public static void setUses(Context c, Set<String> s) { p(c).edit().putStringSet("uses", new HashSet<>(s)).apply(); }
+
+    // ---------- jurnal pagi ----------
+    public static boolean morningDone(Context c) { return p(c).getBoolean("mj" + today(), false); }
+    public static void setMorningDone(Context c) { p(c).edit().putBoolean("mj" + today(), true).apply(); }
+    public static boolean morningSnoozed(Context c) { return System.currentTimeMillis() < p(c).getLong("mjSnooze", 0); }
+    public static void snoozeMorning(Context c, long ms) { p(c).edit().putLong("mjSnooze", System.currentTimeMillis() + ms).apply(); }
+    /** Jam pagi: jurnal pagi ditawarkan pukul 04.00–13.59. */
+    public static boolean morningWindow() { int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); return h >= 4 && h < 14; }
+    public static boolean shouldAskMorning(Context c) { return onboarded(c) && morningWindow() && !morningDone(c) && !morningSnoozed(c); }
 }

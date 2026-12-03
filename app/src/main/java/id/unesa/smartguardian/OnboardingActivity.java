@@ -51,7 +51,7 @@ public class OnboardingActivity extends Activity {
         render();
     }
 
-    @Override protected void onResume() { super.onResume(); if (step == 2) render(); }
+    @Override protected void onResume() { super.onResume(); if (step == 7) render(); }
 
     private LinearLayout page(String tag, String title, String sub) {
         LinearLayout col = Ui.column(this);
@@ -78,11 +78,16 @@ public class OnboardingActivity extends Activity {
     private void render() {
         switch (step) {
             case 0: welcome(); break;
-            case 1: privacy(); break;
-            case 2: perms(); break;
-            case 3: goals(); break;
-            case 4: riasec(); break;
-            case 5: result(); break;
+            case 1: age(); break;
+            case 2: troubles(); break;
+            case 3: uses(); break;
+            case 4: mindful(); break;
+            case 5: morning(); break;
+            case 6: privacy(); break;
+            case 7: perms(); break;
+            case 8: goals(); break;
+            case 9: riasec(); break;
+            case 10: result(); break;
             default: finishSetup();
         }
     }
@@ -104,9 +109,132 @@ public class OnboardingActivity extends Activity {
         name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         name.setText(Store.name(this).equals("Kamu") ? "" : Store.name(this));
         c.addView(name);
-        Button go = Ui.button(this, "Mulai pengaturan", true);
+        Button go = Ui.button(this, "Kenalan dulu, yuk", true);
         go.setOnClickListener(v -> { String n = name.getText().toString().trim(); Store.setName(this, n.isEmpty() ? "Kamu" : n); next(); });
         c.addView(go);
+    }
+
+    // ---------------- kenalan: membangun kedekatan ----------------
+    static final String[] AGES = {"12 tahun ke bawah", "13–15 tahun", "16–18 tahun", "19–22 tahun", "23 tahun ke atas"};
+    static final String[][] TROUBLES = {
+            {"scroll", "Susah berhenti scroll media sosial", "TikTok, Instagram, X, Reels"},
+            {"game", "Keasyikan main game", "lupa waktu dan tugas"},
+            {"delay", "Sering menunda tugas", "nanti dulu… lalu kelewat"},
+            {"focus", "Susah fokus belajar", "pikiran mudah ke mana-mana"},
+            {"sleep", "Begadang karena HP", "tidur larut, pagi mengantuk"},
+            {"anx", "Mudah cemas atau overthinking", "terutama setelah lihat media sosial"},
+            {"notif", "Terganggu notifikasi chat", "cek HP setiap ada bunyi"},
+            {"content", "Terpapar konten negatif", "kekerasan, drama, atau konten dewasa"}
+    };
+    static final String[][] USES = {
+            {"study", "Belajar & tugas"}, {"chat", "Chat & telepon"}, {"social", "Media sosial"}, {"game", "Main game"},
+            {"video", "Nonton video / film"}, {"music", "Dengar musik"}, {"news", "Baca berita / info"}, {"create", "Bikin konten / kreatif"}
+    };
+
+    private void age() {
+        LinearLayout c = page("Kenalan dulu · 1 dari 3", "Hai " + Store.name(this) + ", berapa usiamu?", "Supaya bahasa, tantangan, dan saran yang muncul pas buatmu. Tidak ada jawaban yang salah.");
+        for (String a : AGES) {
+            LinearLayout o = Ui.option(this, a, null, a.equals(Store.age(this)));
+            o.setOnClickListener(v -> { Store.setAge(this, a); age(); });
+            c.addView(o);
+        }
+        Button go = Ui.button(this, "Lanjut", true);
+        go.setOnClickListener(v -> { if (Store.age(this).isEmpty()) { android.widget.Toast.makeText(this, "Pilih rentang usiamu", android.widget.Toast.LENGTH_SHORT).show(); return; } next(); });
+        c.addView(go);
+    }
+
+    private void troubles() {
+        LinearLayout c = page("Kenalan dulu · 2 dari 3", "Gangguan apa yang sering kamu hadapi?", "Boleh pilih lebih dari satu. Kamu tidak sendirian, banyak pelajar mengalami hal yang sama.");
+        Set<String> t = Store.troubles(this);
+        for (String[] x : TROUBLES) {
+            LinearLayout o = Ui.option(this, x[1], x[2], t.contains(x[0]));
+            o.setOnClickListener(v -> { Set<String> s2 = Store.troubles(this); if (!s2.remove(x[0])) s2.add(x[0]); Store.setTroubles(this, s2); int y = sv.getScrollY(); troubles(); sv.post(() -> sv.scrollTo(0, y)); });
+            c.addView(o);
+        }
+        Button go = Ui.button(this, "Lanjut", true);
+        go.setOnClickListener(v -> next());
+        c.addView(go);
+    }
+
+    private void uses() {
+        LinearLayout c = page("Kenalan dulu · 3 dari 3", "Biasanya kamu pakai HP untuk apa?", "Pilih semua yang sering kamu lakukan. Ini membantu Smart Guardian membedakan pemakaian yang bermanfaat dan yang berlebihan.");
+        Set<String> u = Store.uses(this);
+        for (String[] x : USES) {
+            LinearLayout o = Ui.option(this, x[1], null, u.contains(x[0]));
+            o.setOnClickListener(v -> { Set<String> s2 = Store.uses(this); if (!s2.remove(x[0])) s2.add(x[0]); Store.setUses(this, s2); int y = sv.getScrollY(); uses(); sv.post(() -> sv.scrollTo(0, y)); });
+            c.addView(o);
+        }
+        LinearLayout k = Ui.blueCard(this);
+        k.addView(Ui.text(this, empathy(), 15, Color.WHITE, true));
+        c.addView(k);
+        Button go = Ui.button(this, "Lanjut", true);
+        go.setOnClickListener(v -> next());
+        c.addView(go);
+    }
+
+    /** Kalimat empatik berdasarkan jawaban. */
+    private String empathy() {
+        Set<String> t = Store.troubles(this);
+        if (t.contains("scroll")) return "Susah berhenti scroll itu wajar, aplikasinya memang dirancang begitu. Kita latih pelan-pelan, bukan dilarang total.";
+        if (t.contains("delay")) return "Menunda bukan berarti malas. Biasanya tugas terasa terlalu besar. Kita pecah jadi langkah kecil, ya.";
+        if (t.contains("sleep")) return "Tidur cukup itu fondasi fokus. Nanti kita atur jeda malam bersama.";
+        if (t.contains("anx")) return "Terima kasih sudah jujur. Ruang meditasi dan jurnal bisa jadi tempat istirahat pikiranmu.";
+        if (t.contains("game")) return "Main game boleh, asal kamu yang pegang kendali. Kita sepakati batasnya nanti.";
+        return "Terima kasih sudah bercerita. Smart Guardian akan menyesuaikan pengingat dengan kebiasaanmu.";
+    }
+
+    // ---------------- mari berkesadaran ----------------
+    private void mindful() {
+        LinearLayout c = page("Mari berkesadaran", "Berhenti sejenak, rasakan napasmu", "Sebelum lanjut, kita latihan 3 napas sadar. Ini latihan yang sama dengan yang muncul saat kamu butuh jeda.");
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 240)));
+        android.view.View circle = new android.view.View(this);
+        circle.setBackground(Ui.gradient(this, 200));
+        int d = Ui.dp(this, 170);
+        box.addView(circle, new android.widget.FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+        TextView cue = Ui.text(this, "Siap?", 18, Color.WHITE, true);
+        cue.setGravity(Gravity.CENTER);
+        box.addView(cue, new android.widget.FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+        c.addView(box);
+        TextView cnt = Ui.text(this, "", 14, Ui.BLUE, true);
+        cnt.setGravity(Gravity.CENTER);
+        c.addView(cnt);
+        Button go = Ui.button(this, "Mulai 3 napas", true);
+        Button skip = Ui.button(this, "Lewati", false);
+        final int[] n = {0};
+        final Runnable[] cycle = new Runnable[1];
+        cycle[0] = () -> {
+            if (n[0] >= 3) {
+                cue.setText("Bagus 🌿"); cnt.setText("Kamu baru saja hadir sepenuhnya di sini.");
+                go.setText("Lanjut"); go.setEnabled(true); go.setAlpha(1f); go.setOnClickListener(v -> next());
+                Store.inc(this, "breath");
+                return;
+            }
+            n[0]++;
+            cnt.setText("Napas " + n[0] + " dari 3");
+            cue.setText("Tarik napas…");
+            circle.animate().scaleX(1.25f).scaleY(1.25f).setDuration(4000).withEndAction(() -> {
+                cue.setText("Hembuskan…");
+                circle.animate().scaleX(0.8f).scaleY(0.8f).setDuration(5000).withEndAction(cycle[0]).start();
+            }).start();
+        };
+        circle.setScaleX(0.8f); circle.setScaleY(0.8f);
+        go.setOnClickListener(v -> { go.setEnabled(false); go.setAlpha(0.45f); cycle[0].run(); });
+        skip.setOnClickListener(v -> { circle.animate().cancel(); next(); });
+        c.addView(go);
+        c.addView(skip);
+        c.addView(Ui.text(this, "Kesadaran digital berarti memakai HP dengan sengaja: tahu kenapa membukanya, dan tahu kapan berhenti.", 13, Ui.MUTED, false));
+    }
+
+    // ---------------- mari tulis jurnal pagi ----------------
+    private void morning() {
+        LinearLayout c = page("Mari menulis jurnal", "Jurnal pertamamu", "Setiap pagi, Smart Guardian akan menyapamu dengan jurnal singkat ini. Isi sekarang untuk mencoba.");
+        LinearLayout k = Ui.card(this);
+        MorningJournal.form(this, k, this::next);
+        c.addView(k);
+        Button skip = Ui.button(this, "Lewati, isi besok pagi", false);
+        skip.setOnClickListener(v -> next());
+        c.addView(skip);
     }
 
     private void privacy() {
