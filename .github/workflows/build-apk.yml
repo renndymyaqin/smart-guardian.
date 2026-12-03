@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,3 +29,12 @@ jobs:
         with:
           name: SmartGuardian-APK
           path: app/build/outputs/apk/release/*.apk
+      - name: Terbitkan rilis (link unduhan tetap)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cp app/build/outputs/apk/release/SmartGuardian-v${GITHUB_RUN_NUMBER}.apk SmartGuardian.apk
+          gh release create "v1.4.${GITHUB_RUN_NUMBER}" SmartGuardian.apk \
+            --title "Smart Guardian v1.4.${GITHUB_RUN_NUMBER}" \
+            --notes "APK Smart Guardian siap pasang. Unduh SmartGuardian.apk di bawah." --latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
