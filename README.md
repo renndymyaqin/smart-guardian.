@@ -26,7 +26,7 @@ Aplikasi ini menjalankan model **Smart Guardian** dari artikel Briliant (2026) l
 | **Pelindung (Aksesibilitas)** | selama aturan berjalan, halaman *Paksa berhenti*, *Copot pemasangan*, pencabutan izin *Akses penggunaan* / *Tampil di atas aplikasi lain*, dan mematikan Pelindung sendiri langsung ditutup lalu muncul kartu PIN di tengah layar. PIN benar = akses dibuka 3 menit. Pelindung juga menyalakan ulang penjaga bila dimatikan sistem |
 | **Profil** | arketipe, statistik mindset, riwayat jurnal, izin, log keputusan |
 
-Buka darurat 5 menit: dengan PIN pendamping (atau tekan lama jika PIN belum dibuat). Semua data hanya disimpan di ponsel.
+Buka darurat dibatasi sesuai model artikel: kuota 10% dari batas harian (ruang di atas persentil ke-90 baseline 14 hari; min 2, maks 15 menit), maksimal 3 kali sehari (tingkat intervensi 1–3), 5 menit sekali buka, didahului jeda napas 1 menit. Setelah habis, aplikasi tidak bisa dibuka sama sekali sampai besok. Semua data hanya disimpan di ponsel.
 
 ## Mengambil APK
 Setiap push ke `main` otomatis dibangun oleh GitHub Actions. Buka tab **Actions** → proses terbaru bercentang hijau → **Artifacts** → unduh **SmartGuardian-APK** (berisi `app-debug.apk`).

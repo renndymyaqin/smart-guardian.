@@ -55,7 +55,6 @@ public class GuardService extends Service {
 
     private static final long TICK = 1000L;
     private static final long REFRESH = 30_000L;
-    private static final long EMERGENCY_MS = 5 * 60_000L;
 
     private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4, K_PROTECT = 5, K_CHAL = 6, K_MORNING = 7;
     private long protectOkUntil = 0;
@@ -470,40 +469,82 @@ public class GuardService extends Service {
 
     /** Buka darurat: PIN pendamping jika ada, jika tidak tekan lama. */
     private void addEmergency(LinearLayout card, String pkg) {
-        String pin = Store.pin(this);
-        TextView link = Ui.text(this, pin.isEmpty() ? "Buka darurat 5 menit (tekan lama)" : "Buka darurat dengan PIN pendamping", 13, Ui.MUTED, true);
-        link.setGravity(Gravity.CENTER);
-        link.setPadding(0, Ui.dp(this, 14), 0, 0);
-        card.addView(link);
-        if (pin.isEmpty()) {
-            link.setOnLongClickListener(v -> { emergency(pkg); return true; });
-            link.setOnClickListener(v -> Toast.makeText(this, "Tekan lama untuk membuka darurat", Toast.LENGTH_SHORT).show());
+        Integer lim = Store.limits(this).get(pkg);
+        int limit = lim == null ? 60 : lim;
+        int left = Emergency.leftMin(this, pkg, limit), times = Emergency.leftTimes(this, pkg);
+        LinearLayout box = Ui.column(this);
+        box.setLayoutParams(Ui.fullW(this, 12));
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.addView(box);
+        if (left <= 0 || times <= 0) {
+            TextView t = Ui.text(this, "Kuota buka darurat hari ini sudah habis", 13.5f, Ui.WARN, true);
+            t.setGravity(Gravity.CENTER);
+            box.addView(t);
+            TextView d = Ui.text(this, "Kamu sudah memakai " + Emergency.usedMin(this, pkg) + " dari " + Emergency.quotaMin(limit) + " menit (" + Emergency.count(this, pkg)
+                    + "/" + Emergency.MAX_TIMES + " kali). Aplikasi ini tidak bisa dibuka lagi sampai besok pukul 00.00.", 12.5f, Ui.MUTED, false);
+            d.setGravity(Gravity.CENTER);
+            box.addView(d);
             return;
         }
+        TextView link = Ui.text(this, "Buka darurat · sisa " + left + " mnt, " + times + " kali hari ini", 13, Ui.MUTED, true);
+        link.setGravity(Gravity.CENTER);
+        link.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        box.addView(link);
         link.setOnClickListener(v -> {
-            link.setVisibility(View.GONE);
-            LinearLayout r = Ui.row(this);
-            r.setLayoutParams(Ui.fullW(this, 10));
-            EditText et = new EditText(this);
-            et.setHint("PIN");
-            et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-            et.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            Button ok = Ui.button(this, "Buka", true);
-            ok.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-            ok.setOnClickListener(x -> {
-                if (pin.equals(et.getText().toString().trim())) emergency(pkg);
-                else { et.setText(""); et.setError("PIN salah"); }
-            });
-            r.addView(et);
-            r.addView(ok);
-            card.addView(r);
-            et.requestFocus();
+            // jeda mindfulness satu menit sebelum boleh membuka
+            link.setClickable(false);
+            long end = System.currentTimeMillis() + Emergency.MINDFUL_SEC * 1000L;
+            Runnable[] r = new Runnable[1];
+            r[0] = () -> {
+                if (overlay == null || link.getParent() == null) return;
+                long ms = end - System.currentTimeMillis();
+                if (ms > 0) {
+                    link.setText("Tarik napas dulu… " + (ms / 1000 + 1) + " detik\nKalau masih perlu setelah ini, kamu boleh membuka.");
+                    h.postDelayed(r[0], 250);
+                } else {
+                    link.setText("Masih perlu membuka?");
+                    unlockControl(box, pkg, limit);
+                }
+            };
+            r[0].run();
         });
     }
 
-    private void emergency(String pkg) {
-        emergencyUntil.put(pkg, System.currentTimeMillis() + EMERGENCY_MS);
-        Store.log(this, "Buka darurat 5 mnt: " + Usage.label(this, pkg));
+    private void unlockControl(LinearLayout box, String pkg, int limit) {
+        String pin = Store.pin(this);
+        int give = Math.min(Emergency.SESSION, Emergency.leftMin(this, pkg, limit));
+        if (pin.isEmpty()) {
+            Button b = Ui.button(this, "Buka " + give + " menit (tekan lama)", false);
+            b.setOnClickListener(v -> Toast.makeText(this, "Tekan lama untuk membuka", Toast.LENGTH_SHORT).show());
+            b.setOnLongClickListener(v -> { emergency(pkg, limit); return true; });
+            box.addView(b);
+            return;
+        }
+        LinearLayout r = Ui.row(this);
+        r.setLayoutParams(Ui.fullW(this, 6));
+        EditText et = new EditText(this);
+        et.setHint("PIN pendamping");
+        et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        et.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Button ok = Ui.button(this, "Buka " + give + " mnt", true);
+        ok.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        ok.setOnClickListener(x -> {
+            if (pin.equals(et.getText().toString().trim())) emergency(pkg, limit);
+            else { et.setText(""); et.setError("PIN salah"); }
+        });
+        r.addView(et);
+        r.addView(ok);
+        box.addView(r);
+        et.requestFocus();
+    }
+
+    private void emergency(String pkg, int limit) {
+        int m = Emergency.grant(this, pkg, limit);
+        if (m <= 0) { hide(); return; }
+        emergencyUntil.put(pkg, System.currentTimeMillis() + m * 60_000L);
+        Store.inc(this, "emergency");
+        Store.log(this, "Buka darurat " + m + " mnt: " + Usage.label(this, pkg) + " (" + Emergency.count(this, pkg) + "/" + Emergency.MAX_TIMES + ", "
+                + Emergency.usedMin(this, pkg) + "/" + Emergency.quotaMin(limit) + " mnt)");
         hide();
     }
 

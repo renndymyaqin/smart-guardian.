@@ -127,6 +127,18 @@ public class RulesActivity extends Activity {
         }
         t.addView(sr);
         t.addView(Ui.text(this, "Bawaan 1 menit: pengingat langsung muncul di menit 1, 2, lalu jeda di menit 3.", 12.5f, Ui.MUTED, false));
+        TextView eh = Ui.text(this, "Buka darurat (dihitung dari model di artikel)", 14.5f, Ui.NAVY, true);
+        eh.setPadding(0, Ui.dp(this, 14), 0, 0);
+        t.addView(eh);
+        t.addView(Ui.text(this, "Kuota darurat = 10% batas harian (ruang di atas persentil ke-90 baseline 14 hari), minimal " + Emergency.MIN_Q + " dan maksimal "
+                + Emergency.MAX_Q + " menit. Maksimal " + Emergency.MAX_TIMES + " kali sehari (tingkat intervensi 1–3), " + Emergency.SESSION
+                + " menit sekali buka, dan selalu didahului jeda napas 1 menit. Jika habis, aplikasi tidak bisa dibuka sama sekali sampai besok, termasuk dengan PIN.", 12.5f, Ui.MUTED, false));
+        for (java.util.Map.Entry<String, Integer> e : Store.limits(this).entrySet()) {
+            if (e.getValue() <= 0) continue;
+            TextView q = Ui.dot(this, Ui.BLUE, Usage.label(this, e.getKey()) + ": batas " + e.getValue() + " mnt → darurat " + Emergency.quotaMin(e.getValue())
+                    + " mnt (terpakai " + Emergency.usedMin(this, e.getKey()) + ", " + Emergency.count(this, e.getKey()) + "/" + Emergency.MAX_TIMES + " kali)", 12.5f, Ui.NAVY, false);
+            t.addView(q);
+        }
         t.addView(Ui.text(this, "Lama jeda tingkat 3:", 13, Ui.MUTED, false));
         LinearLayout pr = Ui.row(this);
         for (int m : new int[]{1, 5, 10, 15, 30}) {
