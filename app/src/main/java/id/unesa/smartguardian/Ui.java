@@ -96,8 +96,71 @@ public final class Ui {
 
     public static LinearLayout hero(Context c, String title, String sub, int illus) { return hero(c, title, sub, illus, false); }
 
+    // ---------------- umpan balik sentuh ----------------
+    /** Latar dengan keadaan: normal, ditekan (biru muda + garis biru), dan riak biru. */
+    public static android.graphics.drawable.Drawable stateBg(Context c, int fill, int line, int radiusDp) {
+        android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
+        GradientDrawable pr = new GradientDrawable(); pr.setCornerRadius(dp(c, radiusDp)); pr.setColor(Color.parseColor("#DBEAFE")); pr.setStroke(dp(c, 2), BLUE);
+        GradientDrawable nm = new GradientDrawable(); nm.setCornerRadius(dp(c, radiusDp)); nm.setColor(fill); nm.setStroke(dp(c, 1.2f), line);
+        sl.addState(new int[]{android.R.attr.state_pressed}, pr);
+        sl.addState(new int[]{android.R.attr.state_selected}, pr);
+        sl.addState(new int[]{}, nm);
+        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(60, 37, 99, 235)), sl, null);
+    }
+
+    public static android.content.res.ColorStateList pressColors(int normal, int pressed) {
+        return new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_pressed}, {android.R.attr.state_selected}, {}}, new int[]{pressed, pressed, normal});
+    }
+
+    /** Mengecil sedikit saat ditekan, kembali saat dilepas, plus getar halus. */
+    public static void pressable(android.view.View v) {
+        v.setOnTouchListener((view, e) -> {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start();
+                    view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+                    break;
+            }
+            return false;
+        });
+    }
+
+    /** Pasang umpan balik sentuh ke semua elemen yang bisa diketuk di dalam grup (kartu, baris, chip). */
+    public static void polish(android.view.ViewGroup g) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            android.view.View v = g.getChildAt(i);
+            if (v.hasOnClickListeners() && !(v instanceof android.widget.EditText)) {
+                pressable(v);
+                android.graphics.drawable.Drawable b = v.getBackground();
+                if (b instanceof GradientDrawable) {
+                    v.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(60, 37, 99, 235)), b, null));
+                } else if (b == null && v instanceof TextView) {
+                    ((TextView) v).setTextColor(pressColors(((TextView) v).getCurrentTextColor(), BLUE));
+                }
+            }
+            if (v instanceof android.view.ViewGroup) polish((android.view.ViewGroup) v);
+        }
+    }
+
+    /** Teks dengan titik warna di depan (pengganti emoji bulat). */
+    public static TextView dot(Context c, int color, String s, float sp, int textColor, boolean bold) {
+        TextView t = text(c, s, sp, textColor, bold);
+        GradientDrawable d = new GradientDrawable(); d.setShape(GradientDrawable.OVAL); d.setColor(color);
+        int z = dp(c, 10); d.setSize(z, z);
+        t.setCompoundDrawablesRelativeWithIntrinsicBounds(d, null, null, null);
+        t.setCompoundDrawablePadding(dp(c, 10));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(0, dp(c, 4), 0, dp(c, 4));
+        return t;
+    }
+
     /** Animasi masuk bertahap untuk isi halaman (fade + geser naik). */
     public static void reveal(android.view.ViewGroup g) {
+        polish(g);
         int n = Math.min(g.getChildCount(), 14);
         for (int i = 0; i < g.getChildCount(); i++) {
             android.view.View v = g.getChildAt(i);
@@ -153,9 +216,16 @@ public final class Ui {
             GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Color.parseColor("#3B82F6"), BLUE, BLUE_D});
             g.setCornerRadius(dp(c, 16));
             base = g;
-        } else base = round(SOFT, dp(c, 16));
+        } else {
+            android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
+            GradientDrawable pr = round(Color.parseColor("#CFE0FF"), dp(c, 16)); pr.setStroke(dp(c, 2), BLUE);
+            sl.addState(new int[]{android.R.attr.state_pressed}, pr);
+            sl.addState(new int[]{}, round(SOFT, dp(c, 16)));
+            base = sl;
+        }
         b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(primary ? Color.argb(70, 255, 255, 255) : Color.argb(40, 37, 99, 235)), base, null));
         b.setMinHeight(dp(c, 50));
+        pressable(b);
         b.setStateListAnimator(null);
         b.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
         b.setLayoutParams(fullW(c, 8));
@@ -199,14 +269,17 @@ public final class Ui {
     /** Pilihan yang bisa dicentang, dengan judul dan keterangan. */
     public static LinearLayout option(Context c, String title, String sub, boolean on) {
         LinearLayout l = column(c);
-        l.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(40, 37, 99, 235)),
-                stroke(c, on ? Color.parseColor("#EFF5FF") : Color.WHITE, on ? BLUE : Color.parseColor("#DCE5F5")), null));
+        l.setBackground(stateBg(c, on ? Color.parseColor("#EFF5FF") : Color.WHITE, on ? BLUE : Color.parseColor("#DCE5F5"), 18));
         int p = dp(c, 14);
         l.setPadding(p, p, p, p);
         l.setLayoutParams(fullW(c, 8));
-        l.addView(text(c, (on ? "✓  " : "") + title, 15, on ? BLUE : NAVY, true));
+        TextView tt = text(c, (on ? "✓  " : "") + title, 15, on ? BLUE : NAVY, true);
+        tt.setDuplicateParentStateEnabled(true);
+        tt.setTextColor(pressColors(on ? BLUE : NAVY, BLUE));
+        l.addView(tt);
         if (sub != null && !sub.isEmpty()) l.addView(text(c, sub, 13, MUTED, false));
         l.setClickable(true);
+        pressable(l);
         return l;
     }
 

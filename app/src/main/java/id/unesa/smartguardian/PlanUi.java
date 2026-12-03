@@ -27,6 +27,8 @@ public final class PlanUi {
     private static final int[] QCOL = {0, Color.parseColor("#DC2626"), Color.parseColor("#2563EB"), Color.parseColor("#D97706"), Color.parseColor("#64748B")};
     private static final int[] QBG = {0, Color.parseColor("#FEF2F2"), Color.parseColor("#EFF5FF"), Color.parseColor("#FFFBEB"), Color.parseColor("#F1F5F9")};
 
+    public static int qColor(int q) { return QCOL[q]; }
+
     public static void build(Activity a, LinearLayout c, Runnable refresh) {
         c.addView(Ui.hero(a, "Rencana & Habit", "Mulai hari dengan niat, kerjakan yang penting dulu, lalu bentuk satu kebiasaan kecil setiap hari.", R.drawable.il_tasks));
         intention(a, c, refresh);
@@ -256,7 +258,7 @@ public final class PlanUi {
         for (JSONObject t : open) {
             int q = Planner.quadrant(t);
             if (q > 2 || n >= 3) break;
-            box.addView(Ui.text(c, (q == 1 ? "🔴 " : "🔵 ") + t.optString("t") + "  · " + Planner.QUAD[q][0], 13.5f, Ui.NAVY, q == 1));
+            box.addView(Ui.dot(c, QCOL[q], t.optString("t") + "  · " + Planner.QUAD[q][0], 13.5f, Ui.NAVY, q == 1));
             n++;
         }
         if (n == 0 && in.optString("goal").isEmpty()) box.addView(Ui.text(c, "Belum ada daftar tugas. Isi niat dan tugas pentingmu di tab Rencana.", 13, Ui.MUTED, false));

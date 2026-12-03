@@ -3,6 +3,7 @@ package id.unesa.smartguardian;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -26,6 +27,12 @@ public class MainActivity extends Activity {
     private String tab = "home";
     private ScrollView content;
     private LinearLayout nav;
+    private android.widget.FrameLayout frame, drawer;
+    private LinearLayout panel;
+    private TextView barTitle;
+    private View menuBtn, focusCard, planCard;
+    private final java.util.Map<String, View> navItems = new java.util.HashMap<>();
+    private boolean tourShown = false;
     private static final String[][] TABS = {{"home", "⌂", "Beranda"}, {"plan", "✓", "Rencana"}, {"calm", "◎", "Meditasi"}, {"ins", "▥", "Insights"}, {"quest", "★", "Quests"}, {"me", "☺", "Profil"}};
 
     @Override
@@ -33,8 +40,37 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().setStatusBarColor(Ui.NAVY);
         if (!Store.onboarded(this)) { startActivity(new Intent(this, OnboardingActivity.class)); finish(); return; }
+        frame = new android.widget.FrameLayout(this);
         LinearLayout root = Ui.column(this);
         root.setBackgroundColor(Ui.BG);
+        frame.addView(root);
+
+        // bilah atas: menu samping, judul, logo
+        LinearLayout bar = Ui.row(this);
+        bar.setBackgroundColor(Color.WHITE);
+        bar.setElevation(Ui.dp(this, 3));
+        bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
+        android.widget.ImageView mb = new android.widget.ImageView(this);
+        mb.setImageResource(R.drawable.nav_menu);
+        int pd = Ui.dp(this, 10);
+        mb.setPadding(pd, pd, pd, pd);
+        mb.setBackground(Ui.stateBg(this, Color.WHITE, Color.WHITE, 22));
+        mb.setContentDescription("Buka menu");
+        mb.setOnClickListener(v -> openDrawer());
+        Ui.pressable(mb);
+        bar.addView(mb, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        menuBtn = mb;
+        barTitle = Ui.text(this, "Beranda", 18, Ui.NAVY, true);
+        barTitle.setPadding(Ui.dp(this, 8), 0, 0, 0);
+        barTitle.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        bar.addView(barTitle);
+        android.widget.ImageView lg = new android.widget.ImageView(this);
+        lg.setImageResource(R.drawable.ic_logo);
+        lg.setOnClickListener(v -> { tab = "me"; render(); });
+        Ui.pressable(lg);
+        bar.addView(lg, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        root.addView(bar);
+
         content = new ScrollView(this);
         content.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(content);
@@ -43,7 +79,22 @@ public class MainActivity extends Activity {
         nav.setElevation(Ui.dp(this, 8));
         nav.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 10));
         root.addView(nav);
-        setContentView(root);
+        // geser dari tepi kiri untuk membuka menu samping
+        View edge = new View(this);
+        edge.setOnTouchListener(new View.OnTouchListener() {
+            float x0;
+            @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) x0 = e.getRawX();
+                if (e.getAction() == android.view.MotionEvent.ACTION_MOVE && e.getRawX() - x0 > Ui.dp(MainActivity.this, 40)) { openDrawer(); return false; }
+                return true;
+            }
+        });
+        android.widget.FrameLayout.LayoutParams elp = new android.widget.FrameLayout.LayoutParams(Ui.dp(this, 10), android.widget.FrameLayout.LayoutParams.MATCH_PARENT);
+        elp.topMargin = Ui.dp(this, 64);
+        elp.bottomMargin = Ui.dp(this, 80);
+        frame.addView(edge, elp);
+        buildDrawer();
+        setContentView(frame);
         if (b != null) tab = b.getString("tab", "home");
         if (getIntent() != null && getIntent().hasExtra("tab")) tab = getIntent().getStringExtra("tab");
     }
@@ -92,7 +143,12 @@ public class MainActivity extends Activity {
             lb.setPadding(0, Ui.dp(this, 2), 0, 0);
             b.addView(lb);
             b.setOnClickListener(v -> { tab = t[0]; render(); content.scrollTo(0, 0); });
+            b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(50, 37, 99, 235)), null, new android.graphics.drawable.ColorDrawable(Color.WHITE)));
+            Ui.pressable(b);
+            if (on) { pill.setScaleX(0.6f); pill.setAlpha(0.4f); pill.animate().scaleX(1f).alpha(1f).setDuration(220).start(); }
+            navItems.put(t[0], b);
             nav.addView(b);
+            if (on) barTitle.setText(t[0].equals("home") ? "Smart Guardian" : t[0].equals("quest") ? "Growth & Quests" : t[2]);
         }
         LinearLayout c = Ui.column(this);
         int p = Ui.dp(this, 18);
@@ -107,8 +163,9 @@ public class MainActivity extends Activity {
         }
         content.removeAllViews();
         content.addView(c);
-        if (!tab.equals(lastTab)) Ui.reveal(c);
+        if (!tab.equals(lastTab)) Ui.reveal(c); else Ui.polish(c);
         lastTab = tab;
+        if (tab.equals("home") && !tourShown && !Store.p(this).getBoolean("tourDone", false)) { tourShown = true; content.postDelayed(this::startTour, 900); }
     }
     private String lastTab = "";
 
@@ -116,6 +173,140 @@ public class MainActivity extends Activity {
         int il = tab.equals("calm") ? R.drawable.il_mindful : tab.equals("ins") ? R.drawable.il_insights : tab.equals("quest") ? R.drawable.il_trophy
                 : tab.equals("me") ? R.drawable.il_hello : R.drawable.il_welcome;
         c.addView(Ui.hero(this, t, sub, il));
+    }
+
+    // ---------------- MENU SAMPING ----------------
+    private void buildDrawer() {
+        drawer = new android.widget.FrameLayout(this);
+        drawer.setVisibility(View.GONE);
+        View scrim = new View(this);
+        scrim.setBackgroundColor(Color.parseColor("#990B1F4D"));
+        scrim.setOnClickListener(v -> closeDrawer());
+        drawer.addView(scrim, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        panel = Ui.column(this);
+        GradientDrawable pb = new GradientDrawable();
+        pb.setColor(Color.WHITE);
+        float r = Ui.dp(this, 26);
+        pb.setCornerRadii(new float[]{0, 0, r, r, r, r, 0, 0});
+        panel.setBackground(pb);
+        panel.setElevation(Ui.dp(this, 16));
+        panel.setClickable(true);
+        drawer.addView(panel, new android.widget.FrameLayout.LayoutParams(Math.min(Ui.dp(this, 310), (int) (getResources().getDisplayMetrics().widthPixels * 0.84f)), -1));
+        frame.addView(drawer, new android.widget.FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void fillDrawer() {
+        panel.removeAllViews();
+        LinearLayout head = Ui.column(this);
+        GradientDrawable hg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Ui.NAVY, Ui.BLUE, Ui.SKY});
+        float r = Ui.dp(this, 26);
+        hg.setCornerRadii(new float[]{0, 0, r, r, 0, 0, 0, 0});
+        head.setBackground(hg);
+        head.setPadding(Ui.dp(this, 22), Ui.dp(this, 34), Ui.dp(this, 22), Ui.dp(this, 22));
+        TextView av = Ui.text(this, Store.name(this).substring(0, 1).toUpperCase(), 24, Ui.BLUE, true);
+        av.setGravity(Gravity.CENTER);
+        GradientDrawable ab = new GradientDrawable(); ab.setShape(GradientDrawable.OVAL); ab.setColor(Color.WHITE);
+        av.setBackground(ab);
+        head.addView(av, new LinearLayout.LayoutParams(Ui.dp(this, 58), Ui.dp(this, 58)));
+        TextView nm = Ui.text(this, Store.name(this), 20, Color.WHITE, true);
+        nm.setPadding(0, Ui.dp(this, 10), 0, 0);
+        head.addView(nm);
+        head.addView(Ui.text(this, "Level " + Store.level(this) + " · " + Store.rank(Store.level(this)) + " · " + Store.xp(this) + " XP", 12.5f, Color.parseColor("#DBEAFE"), false));
+        boolean on = Store.enabled(this) && Perms.all(this);
+        TextView st = Ui.text(this, on ? "●  Penjaga aktif" : "○  Penjaga belum aktif", 12, on ? Color.parseColor("#86EFAC") : Color.parseColor("#FCA5A5"), true);
+        st.setPadding(0, Ui.dp(this, 8), 0, 0);
+        head.addView(st);
+        panel.addView(head);
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout list = Ui.column(this);
+        list.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 20));
+        sv.addView(list);
+        panel.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        list.addView(section("MENU UTAMA"));
+        for (String[] t : TABS) list.addView(item(navIcon(t[0]), t[2], t[0].equals(tab), () -> { tab = t[0]; render(); content.scrollTo(0, 0); }));
+        list.addView(section("FITUR"));
+        list.addView(item(R.drawable.nav_plan, "Jurnal pagi", false, () -> startActivity(new Intent(this, MorningActivity.class))));
+        list.addView(item(R.drawable.nav_calm, "Jurnal reflektif", false, () -> startActivity(new Intent(this, JournalActivity.class))));
+        list.addView(item(R.drawable.nav_quest, "Tantangan offline", false, () -> startActivity(new Intent(this, ChallengeActivity.class))));
+        list.addView(item(R.drawable.nav_insights, "Aturan pemakaian & filter", false, () -> startActivity(new Intent(this, RulesActivity.class))));
+        list.addView(section("BANTUAN"));
+        list.addView(item(R.drawable.nav_home, "Lihat tutorial lagi", false, () -> { tab = "home"; render(); content.scrollTo(0, 0); content.postDelayed(this::startTour, 500); }));
+        list.addView(item(R.drawable.nav_profile, "Izin & privasi", false, () -> { tab = "me"; render(); }));
+        TextView ver = Ui.text(this, "Smart Guardian · data tersimpan hanya di ponsel ini", 11.5f, Ui.MUTED, false);
+        ver.setPadding(Ui.dp(this, 12), Ui.dp(this, 16), 0, 0);
+        list.addView(ver);
+    }
+
+    private TextView section(String s) {
+        TextView t = Ui.text(this, s, 11, Ui.MUTED, true);
+        t.setLetterSpacing(0.12f);
+        t.setPadding(Ui.dp(this, 12), Ui.dp(this, 14), 0, Ui.dp(this, 6));
+        return t;
+    }
+
+    private LinearLayout item(int icon, String label, boolean active, Runnable go) {
+        LinearLayout r = Ui.row(this);
+        r.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        r.setBackground(Ui.stateBg(this, active ? Ui.SOFT : Color.WHITE, active ? Ui.SOFT : Color.WHITE, 16));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 4);
+        r.setLayoutParams(lp);
+        android.widget.ImageView ic = new android.widget.ImageView(this);
+        ic.setImageResource(icon);
+        ic.setImageTintList(Ui.pressColors(active ? Ui.BLUE : Color.parseColor("#55607A"), Ui.BLUE));
+        ic.setDuplicateParentStateEnabled(true);
+        r.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+        TextView t = Ui.text(this, label, 15, active ? Ui.BLUE : Ui.NAVY, true);
+        t.setTextColor(Ui.pressColors(active ? Ui.BLUE : Ui.NAVY, Ui.BLUE));
+        t.setDuplicateParentStateEnabled(true);
+        t.setPadding(Ui.dp(this, 16), 0, 0, 0);
+        r.addView(t);
+        r.setOnClickListener(v -> { closeDrawer(); v.postDelayed(go, 200); });
+        Ui.pressable(r);
+        return r;
+    }
+
+    private void openDrawer() {
+        if (drawer.getVisibility() == View.VISIBLE) return;
+        fillDrawer();
+        drawer.setVisibility(View.VISIBLE);
+        View scrim = drawer.getChildAt(0);
+        scrim.setAlpha(0f);
+        scrim.animate().alpha(1f).setDuration(220).start();
+        panel.post(() -> { panel.setTranslationX(-panel.getWidth()); panel.animate().translationX(0).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator()).start(); });
+    }
+
+    private void closeDrawer() {
+        if (drawer.getVisibility() != View.VISIBLE) return;
+        drawer.getChildAt(0).animate().alpha(0f).setDuration(200).start();
+        panel.animate().translationX(-panel.getWidth()).setDuration(220).withEndAction(() -> drawer.setVisibility(View.GONE)).start();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (drawer != null && drawer.getVisibility() == View.VISIBLE) { closeDrawer(); return; }
+        super.onBackPressed();
+    }
+
+    // ---------------- TUTORIAL TERPANDU ----------------
+    private void startTour() {
+        if (isFinishing() || focusCard == null) return;
+        List<CoachMark.Step> st = new ArrayList<>();
+        st.add(new CoachMark.Step(menuBtn, "Menu samping", "Ketuk di sini (atau geser dari tepi kiri layar) untuk membuka semua fitur: jurnal pagi, tantangan offline, aturan pemakaian, dan tutorial ini."));
+        st.add(new CoachMark.Step(focusCard, "Fokusmu hari ini", "Skor keseimbangan dihitung dari pemakaian aplikasi berbatas, jeda yang kamu terima, napas, dan jurnal."));
+        if (planCard != null) st.add(new CoachMark.Step(planCard, "Rencana hari ini", "Niat pagi dan tugas terpenting. Tugas ini akan diingatkan setiap kali aplikasi diblokir."));
+        String[][] nv = {{"plan", "Tab Rencana", "Susun tugas dengan matriks penting–mendesak dan bentuk habit kecil selama 66 hari."},
+                {"calm", "Tab Meditasi", "Ruang napas dengan musik latar dan lonceng. Ketuk saat butuh tenang."},
+                {"ins", "Tab Insights", "Lihat waktu layar, kualitas konten (positif/negatif), dan doomscrolling hari ini."},
+                {"quest", "Tab Quests", "Misi harian dan XP untuk setiap usaha kecilmu."},
+                {"me", "Tab Profil", "Izin, arketipe minat, riwayat jurnal, dan pengaturan penjaga."}};
+        for (String[] x : nv) if (navItems.get(x[0]) != null) st.add(new CoachMark.Step(navItems.get(x[0]), x[1], x[2]));
+        CoachMark cm = new CoachMark(this, st, content, () -> { Store.p(this).edit().putBoolean("tourDone", true).apply(); content.smoothScrollTo(0, 0); });
+        frame.addView(cm, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        cm.setAlpha(0f);
+        cm.animate().alpha(1f).setDuration(250).start();
+        cm.post(cm::start);
     }
 
     private static int navIcon(String id) {
@@ -145,6 +336,7 @@ public class MainActivity extends Activity {
         int bal = balance(ctrl, limSum);
 
         LinearLayout card = Ui.card(this);
+        focusCard = card;
         card.addView(Ui.text(this, "Fokusmu hari ini", 16, Ui.NAVY, true));
         LinearLayout r = Ui.row(this);
         Ui.Ring ring = new Ui.Ring(this, bal, "seimbang");
@@ -171,6 +363,7 @@ public class MainActivity extends Activity {
 
         // Rencana hari ini
         LinearLayout pl = Ui.card(this);
+        planCard = pl;
         org.json.JSONObject in = Planner.intention(this);
         pl.addView(Ui.text(this, "RENCANA HARI INI", 11, Ui.BLUE, true));
         pl.addView(Ui.text(this, in.optString("goal").isEmpty() ? "Kamu mau apa hari ini? Isi niat dan tugas pentingmu." : "Aku mau " + in.optString("goal"), 15.5f, Ui.NAVY, true));
@@ -178,7 +371,7 @@ public class MainActivity extends Activity {
         for (org.json.JSONObject t : Planner.list(this, true)) {
             if (shown >= 3) break;
             int q = Planner.quadrant(t);
-            pl.addView(Ui.text(this, (q == 1 ? "🔴 " : q == 2 ? "🔵 " : q == 3 ? "🟠 " : "⚪ ") + t.optString("t"), 14, Ui.NAVY, false));
+            pl.addView(Ui.dot(this, PlanUi.qColor(q), t.optString("t"), 14.5f, Ui.NAVY, q == 1));
             shown++;
         }
         org.json.JSONArray hb = Planner.habits(this);
