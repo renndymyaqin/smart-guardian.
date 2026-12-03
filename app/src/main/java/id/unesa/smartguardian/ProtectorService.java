@@ -128,7 +128,7 @@ public class ProtectorService extends AccessibilityService {
         lastAnalyze = now;
 
         // Mode ketat: X/Twitter, Telegram, dan aplikasi sejenis diblokir penuh
-        if (Store.strictOn(this) && ContentMonitor.isStrictApp(pkg) && now > strictOkUntil) {
+        if ((Store.strictOn(this) || Store.autoStrict(this, pkg)) && ContentMonitor.isStrictApp(pkg) && now > strictOkUntil) {
             Store.inc(this, "strict");
             Store.log(this, "Mode ketat: " + Usage.label(this, pkg) + " diblokir");
             performGlobalAction(GLOBAL_ACTION_HOME);
@@ -165,6 +165,10 @@ public class ProtectorService extends AccessibilityService {
         // 1) Konten 18+ dan judi online: langsung diblokir
         if (Store.filterOn(this) && (v.kind == ContentMonitor.ADULT || v.kind == ContentMonitor.GAMBLING)) {
             Store.inc(this, v.kind == ContentMonitor.ADULT ? "adult" : "gamble");
+            if (v.kind == ContentMonitor.ADULT && ContentMonitor.isStrictApp(pkg) && Store.adultHit(this, pkg) >= 2) {
+                v.reason += ". Karena sudah 2 kali, " + Usage.label(this, pkg) + " diblokir sampai besok";
+                Store.log(this, Usage.label(this, pkg) + " diblokir otomatis sampai besok (2x konten dewasa)");
+            }
             Store.log(this, v.reason + " diblokir di " + Usage.label(this, pkg)); // isi teks tidak disimpan
             performGlobalAction(GLOBAL_ACTION_BACK);
             showContentBlock(v, pkg);

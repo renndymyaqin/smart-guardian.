@@ -127,6 +127,18 @@ public final class ContentMonitor {
             "profil ini mungkin", "link di bio", "link in bio 18", "full vid", "full video di", "cek bio", "dm for content",
             "jasa vcs", "open vcs", "pemersatu bangsa"
     };
+    /** Sinyal kuat promosi konten dewasa (dicek juga versi leet: r1buan → ribuan). */
+    private static final String[] PROMO_A = {
+            "full durasi", "durasi full", "durasi penuh", "video lokal", "vip lokal", "konten lokal", "lokal viral", "viral lokal", "indo viral",
+            "koleksi video", "video koleksi", "group collection", "grup koleksi", "akses ribuan", "ribuan video", "ratusan video", "video full",
+            "full video", "no sensor", "tanpa sensor", "full no sensor", "link di bio", "cek bio", "video viral full", "uncensored", "leaked", "bocor"
+    };
+    /** Sinyal pendukung (cara jualan / tautan grup). */
+    private static final String[] PROMO_B = {
+            "t.me/", "telegram", "tele id", "bayar sekali", "sekali bayar", "permanen", "bergaransi", "garansi", "join", "vip", "dm aja",
+            "dm for", "order", "harga", "100rb", "50rb", "25rb", "murah", "akses", "grup", "group", "channel"
+    };
+
     private static final String[] GAMBLE_W = {
             "judol", "togel", "sbobet", "maxwin", "gacor", "slot88", "slot777", "pragmatic", "olympus", "mahjong ways",
             "toto4d", "4d", "bandarq", "dominoqq", "pkv", "jackpot"
@@ -205,6 +217,11 @@ public final class ContentMonitor {
                 if (norm.contains(" " + w + " ") || raw.contains(w)) { adult = 1; break; }
         }
         if (adult >= 1) { v.kind = ADULT; v.reason = "Konten dewasa / 18+"; return v; }
+        // Pola promosi jualan video dewasa (sering tanpa kata vulgar): "akses ribuan video lokal full durasi, bayar sekali, t.me/…"
+        int pa = 0, pb = 0;
+        for (String k : PROMO_A) if (raw.contains(k) || leet.contains(" " + k + " ") || norm.contains(" " + k + " ")) pa++;
+        for (String k : PROMO_B) if (raw.contains(k) || leet.contains(" " + k + " ")) pb++;
+        if ((pa >= 2 && pb >= 1) || (pa >= 1 && pb >= 3)) { v.kind = ADULT; v.reason = "Promosi jualan konten dewasa"; return v; }
         if (gamble >= 2 || (gamble >= 1 && (raw.contains("slot") || raw.contains("depo") || raw.contains("judi")))) {
             v.kind = GAMBLING; v.reason = "Judi online"; return v;
         }

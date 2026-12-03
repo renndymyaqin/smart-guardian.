@@ -140,6 +140,14 @@ public final class Store {
     public static void setFilterOn(Context c, boolean v) { p(c).edit().putBoolean("filterOn", v).apply(); }
     public static boolean dnsLocked(Context c) { return p(c).getBoolean("dnsLocked", false); }
     public static void setDnsLocked(Context c, boolean v) { p(c).edit().putBoolean("dnsLocked", v).apply(); }
+    /** Pemblokiran otomatis seharian untuk aplikasi yang 2x terdeteksi konten dewasa. */
+    public static boolean autoStrict(Context c, String pkg) { return p(c).getBoolean("as" + today() + "_" + pkg, false); }
+    public static int adultHit(Context c, String pkg) {
+        int n = p(c).getInt("ah" + today() + "_" + pkg, 0) + 1;
+        p(c).edit().putInt("ah" + today() + "_" + pkg, n).apply();
+        if (n >= 2) p(c).edit().putBoolean("as" + today() + "_" + pkg, true).apply();
+        return n;
+    }
     public static boolean strictOn(Context c) { return p(c).getBoolean("strictOn", false); }
     public static void setStrictOn(Context c, boolean v) { p(c).edit().putBoolean("strictOn", v).apply(); }
     public static boolean doomOn(Context c) { return p(c).getBoolean("doomOn", true); }
