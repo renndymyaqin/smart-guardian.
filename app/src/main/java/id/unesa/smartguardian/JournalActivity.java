@@ -106,6 +106,10 @@ public class JournalActivity extends Activity {
         head.addView(Ui.text(this, r.label, 28, Color.WHITE, true));
         head.addView(Ui.text(this, r.feedback, 14, Color.parseColor("#DBEAFE"), false));
         c.addView(head);
+        boolean grow = r.label.equals("Bertumbuh");
+        c.addView(Ui.cinema(this, grow ? R.drawable.cine_tunas : R.drawable.cine_pendaki, grow ? "TERUS TUMBUH" : "SATU LANGKAH LAGI",
+                grow ? "Kata-katamu hari ini adalah benih untuk dirimu besok." : "Pikiran \u201Caku tidak bisa\u201D hanyalah tanda kamu sedang di tengah pendakian.",
+                grow ? "Simpan kebiasaan menulis ini." : "Coba baca saran kalimat pengganti di bawah.", 180));
         LinearLayout sc = Ui.card(this);
         sc.addView(Ui.text(this, "Skala: tetap ← → bertumbuh", 13, Ui.MUTED, false));
         sc.addView(Ui.bar(this, (r.score + 100) / 200f, r.score >= 40 ? Ui.OK : r.score > -40 ? Ui.AMBER : Ui.WARN));

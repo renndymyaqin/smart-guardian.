@@ -29,7 +29,8 @@ public final class Cards {
         card.setPadding(p, p, p, p);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        card.addView(art(c, icon));
+        Object[] mv = Motivation.forEvent(icon);
+        card.addView(Ui.cinema(c, (int) mv[0], (String) mv[1], Motivation.fill(c, (String) mv[2]), (String) mv[3], 200));
 
         TextView brand = Ui.text(c, "SMART GUARDIAN", 11, Ui.BLUE, true);
         brand.setGravity(Gravity.CENTER);
@@ -103,6 +104,11 @@ public final class Cards {
                         : "Pola pikir yang lebih bertumbuh: \"" + q[1] + "\" atau \"" + q[2] + "\". "
                           + (fi == q.length - 1 ? GrowthMindset.AVOID_FEEDBACK : GrowthMindset.FIXED_FEEDBACK));
                 fb.setTextColor(growth ? Ui.OK : Ui.AMBER);
+                Object[] am = Motivation.afterAnswer(growth);
+                android.widget.FrameLayout cine = Ui.cinema(c, (int) am[0], (String) am[1], (String) am[2], (String) am[3], 170);
+                cine.setAlpha(0f);
+                box.addView(cine, box.indexOfChild(fb));
+                cine.animate().alpha(1f).setDuration(600).start();
                 for (Button b : acts) { b.setEnabled(true); b.setAlpha(1f); }
                 Store.addXp(c, growth ? 10 : 4);
             });

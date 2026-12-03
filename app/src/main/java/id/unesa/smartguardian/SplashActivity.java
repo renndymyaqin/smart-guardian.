@@ -23,12 +23,13 @@ public class SplashActivity extends Activity {
         getWindow().setStatusBarColor(Ui.NAVY);
         LinearLayout root = Ui.column(this);
         root.setGravity(Gravity.CENTER);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.parseColor("#0B1F4D"), Color.parseColor("#1E3A8A"), Color.parseColor("#2563EB")}));
+        root.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), Ui.dp(this, 120));
+        root.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        root.setPadding(Ui.dp(this, 24), Ui.dp(this, 110), Ui.dp(this, 24), 0);
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_logo);
-        int s = Ui.dp(this, 112);
+        int s = Ui.dp(this, 92);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         logo.setLayoutParams(lp);
@@ -48,12 +49,28 @@ public class SplashActivity extends Activity {
         hi.setGravity(Gravity.CENTER);
         hi.setPadding(0, Ui.dp(this, 36), 0, 0);
         root.addView(hi);
-        TextView q = Ui.text(this, "“" + GrowthMindset.MINDSET_CARDS[(int) (Math.random() * GrowthMindset.MINDSET_CARDS.length)] + "”", 13.5f, Color.parseColor("#DBEAFE"), false);
+        Object[] dm = Motivation.today();
+        TextView q = Ui.text(this, "\u201C" + Motivation.fill(this, (String) dm[1]) + "\u201D", 17, Color.WHITE, false);
+        q.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC));
+        q.setShadowLayer(Ui.dp(this, 6), 0, 0, Color.argb(160, 0, 0, 0));
         q.setGravity(Gravity.CENTER);
         int pd = Ui.dp(this, 40);
         q.setPadding(pd, Ui.dp(this, 10), pd, 0);
         root.addView(q);
-        setContentView(root);
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        ImageView bg = new ImageView(this);
+        bg.setImageResource(R.drawable.cine_splash);
+        bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        frame.addView(bg, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        android.view.View shade = new android.view.View(this);
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(170, 11, 31, 77), Color.argb(40, 11, 31, 77), Color.argb(0, 0, 0, 0), Color.argb(120, 10, 5, 30)}));
+        frame.addView(shade, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        frame.addView(root, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(frame);
+        getWindow().setStatusBarColor(Color.parseColor("#0B1F4D"));
+        bg.setScaleX(1.08f); bg.setScaleY(1.08f);
+        bg.animate().scaleX(1f).scaleY(1f).setDuration(2600).start();
 
         logo.setScaleX(0.6f); logo.setScaleY(0.6f); logo.setAlpha(0f);
         logo.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(700).start();

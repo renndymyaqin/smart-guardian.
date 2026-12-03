@@ -327,7 +327,8 @@ public class MainActivity extends Activity {
         boolean on = Store.enabled(this) && Perms.all(this);
         TextView st = Ui.text(this, on ? "●  Penjaga aktif" + (" · pengingat tiap " + Store.step(this) + " mnt") : "○  Penjaga belum aktif", 12.5f, on ? Ui.OK : Ui.WARN, true);
         c.addView(st);
-        title(c, greet + ", " + Store.name(this), "Siap mengendalikan hari digitalmu?");
+        Object[] dm = Motivation.today();
+        c.addView(Ui.cinema(this, (int) dm[0], (greet + ", " + Store.name(this)).toUpperCase(), Motivation.fill(this, (String) dm[1]), Motivation.fill(this, (String) dm[2]), 230));
 
         Map<String, Long> used = Usage.today(this);
         Map<String, Integer> lim = Store.limits(this);
@@ -530,7 +531,8 @@ public class MainActivity extends Activity {
     // ---------------- QUESTS ----------------
     private void quests(LinearLayout c) {
         int xp = Store.xp(this), lvl = Store.level(this);
-        title(c, "Growth & Quests", "Misi kecil setiap hari. XP untuk usaha dan strategi, bukan untuk tidak memakai HP.");
+        c.addView(Ui.cinema(this, R.drawable.cine_pendaki, "PERJALANAN BERTUMBUHMU", "Tidak harus cepat. Yang penting tidak berhenti.",
+                "Setiap misi kecil di bawah ini adalah satu langkah menuju puncakmu.", 210));
         LinearLayout rank = Ui.blueCard(this);
         rank.addView(Ui.text(this, "GUARDIAN RANK · TOTAL " + xp + " XP", 11, Color.parseColor("#BAE6FD"), true));
         rank.addView(Ui.text(this, "Level " + String.format("%02d", lvl) + " " + Store.rank(lvl), 24, Color.WHITE, true));

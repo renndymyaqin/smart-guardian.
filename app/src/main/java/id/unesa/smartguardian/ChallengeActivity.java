@@ -263,10 +263,7 @@ public class ChallengeActivity extends Activity implements SensorEventListener {
         Object[] o = find(id);
         LinearLayout c = page();
         c.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView big = Ui.text(this, "🎉", 64, Ui.NAVY, false);
-        big.setGravity(Gravity.CENTER);
-        big.setPadding(0, Ui.dp(this, 30), 0, 0);
-        c.addView(big);
+        c.addView(Ui.cinema(this, R.drawable.cine_pendaki, "TANTANGAN SELESAI", "Kamu baru saja menang melawan dirimu sendiri.", "Langkah kecil hari ini, karakter kuat besok.", 220));
         TextView t = Ui.text(this, "Tantangan selesai!", 26, Ui.NAVY, true);
         t.setGravity(Gravity.CENTER);
         c.addView(t);

@@ -87,6 +87,7 @@ public class MeditationActivity extends Activity {
         st.addView(statBox(Math.max(0, sec / 60) + " mnt", "waktu tenang", 8));
         st.addView(statBox(Store.mGrowth(this) + "", "jawaban bertumbuh", 8));
         c.addView(st);
+        c.addView(Ui.cinema(this, R.drawable.cine_hutan, "SEBELUM MULAI", "Tenang bukan tempat yang dicari. Ia napas yang kamu pilih.", "Pilih musik, lalu ikuti cahaya napasnya.", 190));
 
         // musik latar
         c.addView(Ui.label(this, "Musik latar"));

@@ -158,6 +158,59 @@ public final class Ui {
         return t;
     }
 
+    /**
+     * Kartu sinematik: foto adegan (zoom pelan ala film), gradasi gelap di bawah,
+     * label kecil, kalimat utama bergaya serif, dan kalimat pendukung.
+     */
+    public static FrameLayout cinema(Context c, int img, String kicker, String quote, String sub, int hDp) {
+        FrameLayout f = new FrameLayout(c);
+        GradientDrawable clip = new GradientDrawable(); clip.setCornerRadius(dp(c, 22)); clip.setColor(NAVY);
+        f.setBackground(clip);
+        f.setClipToOutline(true);
+        f.setElevation(dp(c, 3));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(c, hDp));
+        lp.setMargins(0, dp(c, 8), 0, dp(c, 4));
+        f.setLayoutParams(lp);
+        android.widget.ImageView iv = new android.widget.ImageView(c);
+        iv.setImageResource(img);
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        android.animation.ValueAnimator kb = android.animation.ValueAnimator.ofFloat(1f, 1.12f);
+        kb.setDuration(16000); kb.setRepeatMode(android.animation.ValueAnimator.REVERSE); kb.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        kb.addUpdateListener(a -> { float k = (float) a.getAnimatedValue(); iv.setScaleX(k); iv.setScaleY(k); });
+        iv.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { kb.start(); }
+            @Override public void onViewDetachedFromWindow(View v) { kb.cancel(); }
+        });
+        View shade = new View(c);
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.argb(0, 0, 0, 0), Color.argb(40, 5, 10, 30), Color.argb(215, 5, 10, 30)}));
+        f.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout col = column(c);
+        int p = dp(c, 18);
+        col.setPadding(p, p, p, p);
+        if (kicker != null) {
+            TextView k = text(c, kicker, 11, Color.parseColor("#BAE6FD"), true);
+            k.setLetterSpacing(0.16f);
+            col.addView(k);
+        }
+        TextView q = new TextView(c);
+        q.setText("\u201C" + quote + "\u201D");
+        q.setTextColor(Color.WHITE);
+        q.setTextSize(TypedValue.COMPLEX_UNIT_SP, hDp >= 200 ? 22 : 18);
+        q.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC));
+        q.setLineSpacing(0, 1.12f);
+        q.setShadowLayer(dp(c, 6), 0, dp(c, 1), Color.argb(160, 0, 0, 0));
+        q.setPadding(0, dp(c, 4), 0, dp(c, 2));
+        col.addView(q);
+        if (sub != null) {
+            TextView sv = text(c, sub, 13.5f, Color.argb(225, 255, 255, 255), false);
+            sv.setShadowLayer(dp(c, 4), 0, 0, Color.argb(160, 0, 0, 0));
+            col.addView(sv);
+        }
+        f.addView(col, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        return f;
+    }
+
     /** Animasi masuk bertahap untuk isi halaman (fade + geser naik). */
     public static void reveal(android.view.ViewGroup g) {
         polish(g);

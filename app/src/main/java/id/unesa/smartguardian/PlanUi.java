@@ -175,6 +175,8 @@ public final class PlanUi {
     // ---------------- 3. habit baru ----------------
     private static void habits(Activity a, LinearLayout c, Runnable refresh) {
         c.addView(Ui.label(a, "3 · Habit baru (66 hari)"));
+        c.addView(Ui.cinema(a, R.drawable.cine_tunas, "HABIT 66 HARI", "Kebiasaan besar lahir dari langkah yang terlalu kecil untuk gagal.",
+                "Tunas tidak tumbuh dalam semalam. Kamu juga tidak perlu.", 190));
         String[] st = Planner.style(a);
         LinearLayout s = Ui.card(a);
         s.addView(Ui.text(a, "GAYA PRODUKTIFMU (RIASEC)", 11, Ui.BLUE, true));
