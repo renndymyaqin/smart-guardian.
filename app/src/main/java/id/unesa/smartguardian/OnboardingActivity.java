@@ -25,14 +25,66 @@ public class OnboardingActivity extends Activity {
     private final Map<Integer, Integer> answers = new HashMap<>();
     private ScrollView sv;
 
+    /** 48 pernyataan minat (8 per tipe Holland), diselang-seling R-I-A-S-E-C. */
     static final String[][] RQ = {
-            {"R", "Membongkar dan merakit alat atau mainan"}, {"I", "Mencari tahu kenapa sesuatu bisa terjadi"},
-            {"A", "Menggambar, desain, atau membuat video"}, {"S", "Membantu teman yang kesulitan belajar"},
-            {"E", "Memimpin kelompok saat kerja proyek"}, {"C", "Menyusun jadwal dan catatan yang rapi"},
-            {"R", "Berkebun, olahraga, atau kegiatan di luar ruangan"}, {"I", "Memecahkan teka-teki logika"},
-            {"A", "Menulis cerita atau membuat musik"}, {"S", "Menjadi pendengar untuk masalah teman"},
-            {"E", "Menjual atau mempromosikan ide"}, {"C", "Mengelola data atau keuangan kelas"}
+            {"R", "Membongkar dan merakit alat atau mainan"},
+            {"I", "Mencari tahu kenapa sesuatu bisa terjadi"},
+            {"A", "Menggambar, mendesain, atau membuat video"},
+            {"S", "Membantu teman yang kesulitan belajar"},
+            {"E", "Memimpin kelompok saat kerja proyek"},
+            {"C", "Menyusun jadwal dan catatan yang rapi"},
+            {"R", "Berkebun atau merawat tanaman"},
+            {"I", "Memecahkan teka-teki logika atau soal matematika yang sulit"},
+            {"A", "Menulis cerita, puisi, atau blog"},
+            {"S", "Menjadi pendengar saat teman punya masalah"},
+            {"E", "Menjual atau mempromosikan ide dan produk"},
+            {"C", "Mengelola data atau uang kas kelas"},
+            {"R", "Memperbaiki sepeda atau barang rusak di rumah"},
+            {"I", "Membaca artikel sains atau teknologi"},
+            {"A", "Bermain musik atau bernyanyi"},
+            {"S", "Menjelaskan materi pelajaran ke adik atau teman"},
+            {"E", "Berbicara di depan umum atau presentasi"},
+            {"C", "Merapikan file, folder, atau barang sesuai kategori"},
+            {"R", "Berolahraga atau berkegiatan di alam terbuka (hiking, kemah)"},
+            {"I", "Melakukan percobaan kecil untuk menguji dugaanku"},
+            {"A", "Menata ruangan atau memadukan gaya pakaian"},
+            {"S", "Ikut kegiatan sosial atau menjadi relawan"},
+            {"E", "Ikut lomba debat atau kompetisi bisnis"},
+            {"C", "Mengikuti prosedur langkah demi langkah dengan teliti"},
+            {"R", "Memasak atau membuat kerajinan tangan"},
+            {"I", "Menonton dokumenter tentang alam, tubuh, atau luar angkasa"},
+            {"A", "Berakting atau tampil di panggung"},
+            {"S", "Merawat orang yang sedang sakit"},
+            {"E", "Mengambil keputusan saat kelompok sedang bingung"},
+            {"C", "Mengisi formulir atau tabel dengan cermat"},
+            {"R", "Merakit robot atau rangkaian listrik sederhana"},
+            {"I", "Membaca dan menafsirkan data atau grafik"},
+            {"A", "Memotret lalu mengedit foto"},
+            {"S", "Menengahi teman yang sedang berselisih"},
+            {"E", "Mengajak orang lain bergabung dalam kegiatan"},
+            {"C", "Memeriksa ulang pekerjaan agar tidak ada yang salah"},
+            {"R", "Merawat hewan peliharaan"},
+            {"I", "Belajar coding untuk memecahkan masalah"},
+            {"A", "Membuat konten kreatif untuk media sosial"},
+            {"S", "Bekerja dalam kelompok dan saling mendukung"},
+            {"E", "Merencanakan usaha kecil atau bazar"},
+            {"C", "Membuat daftar tugas lalu mencentangnya satu per satu"},
+            {"R", "Praktikum di laboratorium memakai alat-alat"},
+            {"I", "Bertanya “bagaimana kalau…” lalu mencari jawabannya sendiri"},
+            {"A", "Memunculkan ide-ide baru yang belum pernah ada"},
+            {"S", "Berkenalan dengan orang baru dan membuat mereka nyaman"},
+            {"E", "Menjadi ketua kelas atau pengurus organisasi"},
+            {"C", "Mengatur anggaran uang jajan"}
     };
+    static final String[][] SCALE = {{"😣", "Sangat tidak suka"}, {"🙁", "Tidak suka"}, {"😐", "Biasa saja"}, {"🙂", "Suka"}, {"🤩", "Sangat suka"}};
+    static final String[][] TYPE_INFO = {
+            {"R", "Realistic · Praktisi", "Senang bekerja dengan tangan, alat, dan kegiatan nyata."},
+            {"I", "Investigative · Peneliti", "Senang menyelidiki, menganalisis, dan memecahkan masalah."},
+            {"A", "Artistic · Kreator", "Senang berekspresi, berimajinasi, dan mencipta karya."},
+            {"S", "Social · Penolong", "Senang membantu, mengajar, dan bekerja bersama orang lain."},
+            {"E", "Enterprising · Pemimpin", "Senang memimpin, meyakinkan, dan mengambil inisiatif."},
+            {"C", "Conventional · Perencana", "Senang keteraturan, data, dan pekerjaan yang rapi."}};
+    private int rIdx = 0;
     static final String[][] GOALS = {
             {"focus", "Fokus lebih baik", "Perhatian penuh tanpa pindah-pindah tugas"},
             {"wise", "Pakai ponsel dengan bijak", "Ganti scroll tanpa henti dengan jeda sadar"},
@@ -65,7 +117,7 @@ public class OnboardingActivity extends Activity {
         col.addView(t);
         int[] art = {R.drawable.il_welcome, R.drawable.il_hello, R.drawable.il_hello, R.drawable.il_hello, R.drawable.il_mindful, R.drawable.il_journal,
                 R.drawable.il_privacy, R.drawable.il_block, R.drawable.il_habit, R.drawable.il_insights, R.drawable.il_trophy};
-        if (step == 4) {   // latihan napas punya lingkaran sendiri
+        if (step == 4 || step == 9) {   // latihan napas & tes minat punya tampilan sendiri
             TextView h = Ui.text(this, title, 25, Ui.NAVY, true);
             h.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
             col.addView(h);
@@ -281,43 +333,86 @@ public class OnboardingActivity extends Activity {
     }
 
     private void riasec() {
-        LinearLayout c = page("Langkah 4 dari 5 · Curiosity", "Temukan apa yang bikin kamu penasaran", "12 pilihan cepat berbasis teori minat Holland (RIASEC). Tidak ada jawaban salah.");
-        TextView prog = Ui.text(this, answers.size() + " dari 12 dijawab", 13, Ui.BLUE, true);
-        c.addView(prog);
-        c.addView(Ui.bar(this, answers.size() / 12f, Ui.BLUE));
-        String[] labels = {"Kurang", "Lumayan", "Seru!"};
-        for (int i = 0; i < RQ.length; i++) {
-            final int qi = i;
-            LinearLayout card = Ui.card(this);
-            card.addView(Ui.text(this, (i + 1) + ". " + RQ[i][1], 14.5f, Ui.NAVY, true));
-            LinearLayout r = Ui.row(this);
-            for (int v = 0; v < 3; v++) {
-                final int val = v * 2;
-                Button b = Ui.button(this, labels[v], answers.containsKey(qi) && answers.get(qi) == val);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-                lp.setMargins(Ui.dp(this, 3), Ui.dp(this, 8), Ui.dp(this, 3), 0);
-                b.setLayoutParams(lp);
-                b.setTextSize(13);
-                b.setOnClickListener(x -> { int y = sv.getScrollY(); answers.put(qi, val); riasec(); sv.post(() -> sv.scrollTo(0, y)); });
-                r.addView(b);
-            }
-            card.addView(r);
-            c.addView(card);
+        int n = RQ.length;
+        rIdx = Math.max(0, Math.min(rIdx, n - 1));
+        LinearLayout c = page("Langkah 4 dari 5 · Tes minat RIASEC", "Apa yang bikin kamu penasaran?", rIdx == 0
+                ? n + " pernyataan singkat berbasis teori minat Holland. Sekitar 5 menit. Jawab sesuai yang paling kamu rasakan, bukan yang dianggap benar."
+                : "Jawab spontan saja. Tidak ada jawaban salah.");
+        LinearLayout top = Ui.row(this);
+        top.setLayoutParams(Ui.fullW(this, 8));
+        TextView prog = Ui.text(this, "Pernyataan " + (rIdx + 1) + " dari " + n, 13, Ui.BLUE, true);
+        prog.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        top.addView(prog);
+        top.addView(Ui.text(this, Math.round(answers.size() * 100f / n) + "%", 13, Ui.MUTED, true));
+        c.addView(top);
+        c.addView(Ui.bar(this, answers.size() / (float) n, Ui.BLUE));
+        String[] milestones = {"Awal yang bagus!", "Seperempat jalan, lanjut!", "Setengah jalan, kamu hebat!", "Sedikit lagi!"};
+        if (answers.size() > 0 && answers.size() % (n / 4) == 0 && answers.size() < n) {
+            TextView m = Ui.text(this, "✨ " + milestones[Math.min(3, answers.size() * 4 / n)], 13.5f, Ui.OK, true);
+            m.setPadding(0, Ui.dp(this, 6), 0, 0);
+            c.addView(m);
         }
-        Button go = Ui.button(this, "Lihat hasil", true);
-        boolean done = answers.size() == 12;
-        go.setEnabled(done);
-        go.setAlpha(done ? 1f : 0.45f);
-        go.setOnClickListener(v -> {
-            Map<String, Integer> t = new LinkedHashMap<>();
-            for (String k : new String[]{"R", "I", "A", "S", "E", "C"}) t.put(k, 0);
-            for (Map.Entry<Integer, Integer> e : answers.entrySet()) t.put(RQ[e.getKey()][0], t.get(RQ[e.getKey()][0]) + e.getValue());
-            Map<String, Integer> sc = new LinkedHashMap<>();
-            for (Map.Entry<String, Integer> e : t.entrySet()) sc.put(e.getKey(), Math.round(35 + e.getValue() / 8f * 60));
-            Store.setRiasec(this, sc);
-            next();
-        });
-        c.addView(go);
+
+        LinearLayout card = Ui.card(this);
+        card.setPadding(Ui.dp(this, 20), Ui.dp(this, 24), Ui.dp(this, 20), Ui.dp(this, 20));
+        card.addView(Ui.text(this, "Seberapa kamu suka…", 13.5f, Ui.MUTED, false));
+        TextView q = Ui.text(this, RQ[rIdx][1], 21, Ui.NAVY, true);
+        q.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
+        card.addView(q);
+        for (int v = 4; v >= 0; v--) {
+            final int val = v;
+            boolean on = answers.containsKey(rIdx) && answers.get(rIdx) == v;
+            LinearLayout o = Ui.option(this, SCALE[v][0] + "   " + SCALE[v][1], null, on);
+            o.setOnClickListener(x -> {
+                answers.put(rIdx, val);
+                if (rIdx < n - 1) rIdx++;
+                riasec();
+                sv.scrollTo(0, 0);
+            });
+            card.addView(o);
+        }
+        c.addView(card);
+        card.setTranslationX(Ui.dp(this, 40)); card.setAlpha(0f);
+        card.animate().translationX(0).alpha(1f).setDuration(220).start();
+
+        LinearLayout nav = Ui.row(this);
+        nav.setLayoutParams(Ui.fullW(this, 8));
+        Button prev = Ui.button(this, "‹ Sebelumnya", false);
+        prev.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        prev.setEnabled(rIdx > 0); prev.setAlpha(rIdx > 0 ? 1f : 0.4f);
+        prev.setOnClickListener(x -> { rIdx--; riasec(); });
+        nav.addView(prev);
+        if (answers.containsKey(rIdx) && rIdx < n - 1) {
+            Button nx = Ui.button(this, "Berikutnya ›", false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.leftMargin = Ui.dp(this, 8);
+            nx.setLayoutParams(lp);
+            nx.setOnClickListener(x -> { rIdx++; riasec(); });
+            nav.addView(nx);
+        }
+        c.addView(nav);
+
+        boolean done = answers.size() == n;
+        if (done || rIdx == n - 1) {
+            Button go = Ui.button(this, done ? "Lihat hasil minatku" : "Masih ada " + (n - answers.size()) + " pernyataan yang belum dijawab", true);
+            go.setEnabled(done);
+            go.setAlpha(done ? 1f : 0.45f);
+            go.setOnClickListener(v -> {
+                Map<String, Integer> t = new LinkedHashMap<>();
+                Map<String, Integer> cnt = new LinkedHashMap<>();
+                for (String k : new String[]{"R", "I", "A", "S", "E", "C"}) { t.put(k, 0); cnt.put(k, 0); }
+                for (Map.Entry<Integer, Integer> e : answers.entrySet()) {
+                    String k = RQ[e.getKey()][0];
+                    t.put(k, t.get(k) + e.getValue()); cnt.put(k, cnt.get(k) + 1);
+                }
+                Map<String, Integer> sc = new LinkedHashMap<>();
+                for (String k : t.keySet()) sc.put(k, Math.round(20 + t.get(k) / (4f * Math.max(1, cnt.get(k))) * 80));
+                Store.setRiasec(this, sc);
+                Store.log(this, "Tes RIASEC selesai (" + n + " pernyataan)");
+                next();
+            });
+            c.addView(go);
+        }
     }
 
     private void result() {
@@ -328,8 +423,29 @@ public class OnboardingActivity extends Activity {
         Ui.Radar r = new Ui.Radar(this, sc);
         r.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 240)));
         card.addView(r);
+        java.util.List<String> rk = Archetype.ranked(sc);
+        card.addView(Ui.text(this, "Kode Holland-mu: " + rk.get(0) + rk.get(1) + rk.get(2), 18, Ui.BLUE, true));
+        card.addView(Ui.text(this, "Tiga minat terkuatmu, dari " + RQ.length + " pernyataan.", 12.5f, Ui.MUTED, false));
         c.addView(card);
+        LinearLayout det = Ui.card(this);
+        det.addView(Ui.text(this, "Rincian minatmu", 16, Ui.NAVY, true));
+        for (String k : rk) {
+            String[] info = TYPE_INFO[0];
+            for (String[] ti : TYPE_INFO) if (ti[0].equals(k)) info = ti;
+            int v = sc.get(k);
+            LinearLayout row = Ui.row(this);
+            row.setPadding(0, Ui.dp(this, 10), 0, 0);
+            TextView nm = Ui.text(this, info[1], 14, Ui.NAVY, true);
+            nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(nm);
+            row.addView(Ui.text(this, v + "", 14, Ui.BLUE, true));
+            det.addView(row);
+            det.addView(Ui.bar(this, v / 100f, k.equals(rk.get(0)) ? Ui.BLUE : Color.parseColor("#93C5FD")));
+            det.addView(Ui.text(this, info[2], 12.5f, Ui.MUTED, false));
+        }
+        c.addView(det);
         LinearLayout badge = Ui.blueCard(this);
+
         badge.addView(Ui.text(this, "MILESTONE TERBUKA", 11, Color.parseColor("#BAE6FD"), true));
         badge.addView(Ui.text(this, "Curiosity Pioneer Crest  +50 XP", 18, Color.WHITE, true));
         badge.addView(Ui.text(this, "Misi rasa ingin tahu di luar layar akan disesuaikan dengan minatmu.", 13, Color.parseColor("#DBEAFE"), false));
