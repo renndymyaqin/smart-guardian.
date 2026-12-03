@@ -38,7 +38,8 @@ public class RulesActivity extends Activity {
         sv = new ScrollView(this);
         sv.setBackgroundColor(Ui.BG);
         setContentView(sv);
-        if (!Store.pin(this).isEmpty() && !fromOnboarding) askPin(); else render();
+        boolean asParent = Roles.PARENT.equals(Roles.current(this)) && getIntent().getBooleanExtra("asParent", false);
+        if (!Store.pin(this).isEmpty() && !fromOnboarding && !asParent) askPin(); else render();
     }
 
     @Override

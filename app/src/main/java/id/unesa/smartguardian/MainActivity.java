@@ -8,6 +8,8 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.Toast;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -111,6 +113,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (content == null) return;
+        String rl = Roles.current(this);
+        if (Roles.PARENT.equals(rl) || Roles.TEACHER.equals(rl)) { startActivity(new Intent(this, GuardianActivity.class)); finish(); return; }
         if (Store.enabled(this) && Perms.all(this)) startForegroundService(new Intent(this, GuardService.class));
         // Pertama kali dibuka hari ini dan niat belum diisi → langsung ke tab Rencana
         if (!Planner.hasIntention(this) && !Store.shouldAskMorning(this) && !Store.p(this).getBoolean("asked" + Store.today(), false)
@@ -230,12 +234,28 @@ public class MainActivity extends Activity {
         list.addView(item(R.drawable.nav_calm, "Jurnal reflektif", false, () -> startActivity(new Intent(this, JournalActivity.class))));
         list.addView(item(R.drawable.nav_quest, "Tantangan offline", false, () -> startActivity(new Intent(this, ChallengeActivity.class))));
         list.addView(item(R.drawable.nav_insights, "Aturan pemakaian & filter", false, () -> startActivity(new Intent(this, RulesActivity.class))));
+        list.addView(section("AKUN"));
+        list.addView(item(R.drawable.nav_profile, "Masuk sebagai orang tua / guru", false, () -> { Roles.logout(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }));
+        list.addView(item(R.drawable.nav_profile, Roles.pin(this, Roles.USER).isEmpty() ? "Kunci akunku dengan PIN" : "Hapus PIN akunku", false, this::userPin));
         list.addView(section("BANTUAN"));
         list.addView(item(R.drawable.nav_home, "Lihat tutorial lagi", false, () -> { tab = "home"; render(); content.scrollTo(0, 0); content.postDelayed(this::startTour, 500); }));
         list.addView(item(R.drawable.nav_profile, "Izin & privasi", false, () -> { tab = "me"; render(); }));
         TextView ver = Ui.text(this, "Smart Guardian · data tersimpan hanya di ponsel ini", 11.5f, Ui.MUTED, false);
         ver.setPadding(Ui.dp(this, 12), Ui.dp(this, 16), 0, 0);
         list.addView(ver);
+    }
+
+    private void userPin() {
+        if (!Roles.pin(this, Roles.USER).isEmpty()) { Roles.setPin(this, Roles.USER, ""); Toast.makeText(this, "PIN akun dihapus", Toast.LENGTH_SHORT).show(); return; }
+        EditText e = new EditText(this);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        e.setHint("PIN 4–6 angka");
+        new android.app.AlertDialog.Builder(this).setTitle("PIN akun pribadi").setMessage("Dipakai saat masuk sebagai pengguna, supaya jurnal dan datamu tetap pribadi.")
+                .setView(e).setPositiveButton("Simpan", (d, w) -> {
+                    String p = e.getText().toString().trim();
+                    if (p.length() >= 4 && p.length() <= 6) { Roles.setPin(this, Roles.USER, p); Toast.makeText(this, "PIN akun tersimpan", Toast.LENGTH_SHORT).show(); }
+                    else Toast.makeText(this, "PIN harus 4–6 angka", Toast.LENGTH_SHORT).show();
+                }).setNegativeButton("Batal", null).show();
     }
 
     private TextView section(String s) {
@@ -361,6 +381,18 @@ public class MainActivity extends Activity {
         clue.addView(Ui.text(this, "COMPANION CLUE", 11, Color.parseColor("#BAE6FD"), true));
         clue.addView(Ui.text(this, companion(used), 15.5f, Color.WHITE, true));
         c.addView(clue);
+
+        // Pesan dari orang tua / guru
+        for (String rl : new String[]{Roles.PARENT, Roles.TEACHER}) {
+            String m = Roles.message(this, rl);
+            if (m.isEmpty()) continue;
+            LinearLayout mk = Ui.blueCard(this);
+            mk.addView(Ui.text(this, ("PESAN DARI " + Roles.name(this, rl)).toUpperCase(), 11, Color.parseColor("#BAE6FD"), true));
+            TextView mt = Ui.text(this, "\u201C" + m + "\u201D", 17, Color.WHITE, false);
+            mt.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC));
+            mk.addView(mt);
+            c.addView(mk);
+        }
 
         // Rencana hari ini
         LinearLayout pl = Ui.card(this);
@@ -548,7 +580,9 @@ public class MainActivity extends Activity {
         Map<String, Long> used = Usage.today(this);
         boolean under = !Store.limits(this).isEmpty();
         for (Map.Entry<String, Integer> e : Store.limits(this).entrySet()) if (used.getOrDefault(e.getKey(), 0L) > e.getValue() * 60000L) under = false;
-        Object[][] Q = {
+        String cls = Roles.classChallenge(this);
+        Object[][] Q0 = {
+                {"class", "Tantangan dari " + (Roles.name(this, Roles.TEACHER).isEmpty() ? "guru" : Roles.name(this, Roles.TEACHER)), cls, 40, Store.p(this).getBoolean("cls" + Store.today(), false)},
                 {"plan", "Niat pagi", "Isi \"Kamu mau apa hari ini?\" dan tugas pentingmu", 30, Planner.hasIntention(this)},
                 {"habit", "Habit harian", "Jalankan semua habit yang sedang kamu bentuk hari ini", 40, Planner.allHabitsToday(this)},
                 {"task", "Tugas penting", "Selesaikan minimal satu tugas dari daftar Eisenhower", 30, Store.stat(this, "taskDone") >= 1},
@@ -558,6 +592,9 @@ public class MainActivity extends Activity {
                 {"limit", "Patuh kesepakatan", "Semua aplikasi berbatas masih di bawah batas harian", 60, under && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= 18},
                 {"offline", "Tantangan offline", "Selesaikan satu tantangan di luar layar dengan timer, misalnya jalan kaki 10 menit. Saran untukmu: " + Archetype.offlineQuest(Store.riasec(this)), 80, Store.p(this).getBoolean("off" + Store.today(), false)}
         };
+        java.util.List<Object[]> QL = new java.util.ArrayList<>(java.util.Arrays.asList(Q0));
+        if (cls.isEmpty()) QL.remove(0);
+        Object[][] Q = QL.toArray(new Object[0][]);
         c.addView(Ui.label(this, "Misi hari ini"));
         for (Object[] q : Q) {
             LinearLayout k = Ui.card(this);
@@ -573,6 +610,10 @@ public class MainActivity extends Activity {
             else if ((boolean) q[4]) {
                 Button b = Ui.button(this, "Klaim +" + q[3] + " XP", true);
                 b.setOnClickListener(v -> { int before = Store.level(this); Store.claim(this, id, (int) q[3]); if (Store.level(this) > before) Store.log(this, "Naik ke level " + Store.level(this)); render(); });
+                k.addView(b);
+            } else if (id.equals("class")) {
+                Button b = Ui.button(this, "Tandai sudah dikerjakan", false);
+                b.setOnClickListener(v -> { Store.p(this).edit().putBoolean("cls" + Store.today(), true).apply(); Store.log(this, "Tantangan kelas dikerjakan"); render(); });
                 k.addView(b);
             } else if (id.equals("offline")) {
                 Button b = Ui.button(this, Store.chRunning(this) ? "Lihat tantangan yang berjalan" : "Mulai tantangan dengan timer", false);

@@ -56,7 +56,7 @@ public class GuardService extends Service {
     private static final long TICK = 1000L;
     private static final long REFRESH = 30_000L;
 
-    private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4, K_PROTECT = 5, K_CHAL = 6, K_MORNING = 7;
+    private static final int K_NONE = 0, K_T1 = 1, K_T2 = 2, K_PAUSE = 3, K_LIMIT = 4, K_PROTECT = 5, K_CHAL = 6, K_MORNING = 7, K_STUDY = 8;
     private long protectOkUntil = 0;
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -184,6 +184,11 @@ public class GuardService extends Service {
         long u = Math.max(0L, raw - posMs(fg));
 
         // 1) Aturan pemakaian harian
+        if (Roles.studyNow(this)) {
+            if (overlayKind != K_STUDY || !fg.equals(overlayPkg)) showStudy(fg);
+            return;
+        }
+        if (overlayKind == K_STUDY) hide();
         if (u >= limitMs) {
             if (overlayKind != K_LIMIT || !fg.equals(overlayPkg)) showLimit(fg, limits.get(fg), u);
             else updateCountdown(now);
@@ -356,6 +361,24 @@ public class GuardService extends Service {
         for (Button b : acts) card.addView(b);
         addEmergency(card, pkg);
         show(card, K_PAUSE, pkg);
+    }
+
+    private void showStudy(String pkg) {
+        String t = Roles.name(this, Roles.TEACHER);
+        LinearLayout card = baseCard("🔒", "Sekarang jam belajar",
+                Usage.label(this, pkg) + " dikunci pada jam belajar (" + Roles.studyText(this) + ")" + (t.isEmpty() ? "" : " yang ditetapkan " + t) + ". Fokus dulu, nanti lanjut lagi.");
+        List<Button> acts = new ArrayList<>();
+        Button med = Ui.button(this, "Masuk ruang meditasi", true);
+        med.setOnClickListener(v -> { hide(); MeditationActivity.open(this, true); });
+        acts.add(med);
+        Button home = Ui.button(this, "Ke layar utama", false);
+        home.setOnClickListener(v -> { hide(); goHome(); });
+        acts.add(home);
+        addQuestion(card, acts);
+        for (Button b : acts) card.addView(b);
+        addEmergency(card, pkg);
+        show(card, K_STUDY, pkg);
+        Store.log(this, "Jam belajar: " + Usage.label(this, pkg) + " dikunci");
     }
 
     private void showLimit(String pkg, int limitMin, long usedMs) {

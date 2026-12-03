@@ -458,6 +458,7 @@ public class OnboardingActivity extends Activity {
     private void finishSetup() {
         if (!Store.onboarded(this)) Store.addXp(this, 50);
         Store.setOnboarded(this, true);
+        Roles.login(this, Roles.USER);
         startActivity(new Intent(this, RulesActivity.class).putExtra("onboarding", true));
         finish();
     }

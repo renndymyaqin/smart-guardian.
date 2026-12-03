@@ -105,4 +105,21 @@ public final class Usage {
         if (p.contains("canva") || p.contains("capcut") || p.contains("camera") || p.contains("photo") || p.contains("draw") || p.contains("music") || p.contains("spotify")) return "Kreatif";
         return "Lainnya";
     }
+
+    /** Total waktu di depan layar untuk sekumpulan aplikasi pada satu hari (mundur n hari dari hari ini). */
+    public static long dayTotal(Context c, int daysAgo, java.util.Set<String> pkgs) {
+        if (!granted(c)) return 0;
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        k.set(java.util.Calendar.HOUR_OF_DAY, 0); k.set(java.util.Calendar.MINUTE, 0); k.set(java.util.Calendar.SECOND, 0); k.set(java.util.Calendar.MILLISECOND, 0);
+        k.add(java.util.Calendar.DAY_OF_YEAR, -daysAgo);
+        long s = k.getTimeInMillis(), e = s + 86_400_000L;
+        if (daysAgo == 0) { long t = 0; for (java.util.Map.Entry<String, Long> x : today(c).entrySet()) if (pkgs == null || pkgs.contains(x.getKey())) t += x.getValue(); return t; }
+        UsageStatsManager usm = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
+        long t = 0;
+        for (android.app.usage.UsageStats u : usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, s, e)) {
+            if (u.getFirstTimeStamp() < s - 3_600_000L || u.getFirstTimeStamp() >= e) continue;
+            if (pkgs == null || pkgs.contains(u.getPackageName())) t += u.getTotalTimeInForeground();
+        }
+        return t;
+    }
 }

@@ -85,9 +85,12 @@ public class SplashActivity extends Activity {
         if (isFinishing()) return;
         if (!Store.onboarded(this)) {
             startActivity(new Intent(this, OnboardingActivity.class));
-        } else {
+        } else if (Roles.USER.equals(Roles.current(this)) && Roles.pin(this, Roles.USER).isEmpty()) {
             startActivity(new Intent(this, MainActivity.class));
             if (Store.shouldAskMorning(this)) startActivity(new Intent(this, MorningActivity.class));
+        } else {
+            if (!Roles.USER.equals(Roles.current(this))) Roles.logout(this);   // orang tua/guru & akun ber-PIN selalu masuk ulang
+            startActivity(new Intent(this, LoginActivity.class));
         }
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
         finish();

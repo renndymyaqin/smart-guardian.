@@ -186,4 +186,7 @@ public final class Store {
     public static void setTrack(Context c, String v) { p(c).edit().putString("track", v).apply(); }
     public static boolean soundOn(Context c) { return p(c).getBoolean("soundOn", true); }
     public static void setSoundOn(Context c, boolean v) { p(c).edit().putBoolean("soundOn", v).apply(); }
+
+    /** Statistik harian pada tanggal tertentu (yyyyMMdd). */
+    public static int statOn(Context c, String day, String key) { return p(c).getInt("d" + day + "_" + key, 0); }
 }
