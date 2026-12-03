@@ -85,7 +85,8 @@ public class ProtectorService extends AccessibilityService {
         String pkg = e.getPackageName().toString().toLowerCase(Locale.ROOT);
         if (pkg.equals(getPackageName())) return;
         if (!isSystemScreen(pkg)) {
-            if (Store.enabled(this) && ContentMonitor.isFiltered(pkg)) content(e, pkg);
+            // Filter 18+ tetap jalan walau penjaga waktu belum diaktifkan
+            if (ContentMonitor.isFiltered(pkg)) content(e, pkg);
             return;
         }
         if (!protecting()) return;
@@ -116,6 +117,15 @@ public class ProtectorService extends AccessibilityService {
         if (!scrolled && !state && now - lastAnalyze < 1500) return;
         if (now - lastAnalyze < 500) return;
         lastAnalyze = now;
+
+        // Mode ketat: X/Twitter, Telegram, dan aplikasi sejenis diblokir penuh
+        if (Store.strictOn(this) && ContentMonitor.isStrictApp(pkg) && now > strictOkUntil) {
+            Store.inc(this, "strict");
+            Store.log(this, "Mode ketat: " + Usage.label(this, pkg) + " diblokir");
+            performGlobalAction(GLOBAL_ACTION_HOME);
+            showStrict(pkg);
+            return;
+        }
 
         String text = screenText();
         ContentMonitor.Verdict v = ContentMonitor.classify(text);
@@ -153,6 +163,44 @@ public class ProtectorService extends AccessibilityService {
     private static String signature(String text) {
         String t = text.replaceAll("\\d[\\d.,:]*\\s*(rb|jt|k|m|b|K|M|B)?", "").replaceAll(" +", " ").trim();
         return t.length() > 160 ? t.substring(0, 160) : t;
+    }
+
+    private long strictOkUntil = 0;
+
+    private void showStrict(String pkg) {
+        LinearLayout c = Cards.base(this, "🚫", "Mode ketat aktif",
+                Usage.label(this, pkg) + " diblokir penuh karena banyak konten dewasa yang tidak berteks sehingga tidak bisa disaring satu per satu.");
+        List<Button> acts = new ArrayList<>();
+        Button out = Ui.button(this, "Oke, kembali", true);
+        out.setOnClickListener(x -> { hide(); graceUntil = System.currentTimeMillis() + 1500; });
+        acts.add(out);
+        Button med = Ui.button(this, "Masuk ruang meditasi", false);
+        med.setOnClickListener(x -> { hide(); MeditationActivity.open(this, true); });
+        acts.add(med);
+        Cards.question(this, c, acts);
+        for (Button b : acts) c.addView(b);
+        String pin = Store.pin(this);
+        if (!pin.isEmpty()) {
+            LinearLayout r = Ui.row(this);
+            r.setLayoutParams(Ui.fullW(this, 12));
+            EditText et = new EditText(this);
+            et.setHint("PIN pendamping");
+            et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            et.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            Button ok = Ui.button(this, "Buka 15 mnt", false);
+            ok.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            ok.setOnClickListener(x -> {
+                if (pin.equals(et.getText().toString().trim())) {
+                    strictOkUntil = System.currentTimeMillis() + 15 * 60_000L;
+                    Store.log(this, "Mode ketat dibuka 15 mnt dengan PIN");
+                    hide();
+                } else { et.setText(""); et.setError("PIN salah"); }
+            });
+            r.addView(et);
+            r.addView(ok);
+            c.addView(r);
+        }
+        attach(c, null);
     }
 
     private void showContentBlock(ContentMonitor.Verdict v, String pkg) {
@@ -231,7 +279,7 @@ public class ProtectorService extends AccessibilityService {
         ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
         q.add(root);
         int n = 0;
-        while (!q.isEmpty() && n < 400) {
+        while (!q.isEmpty() && n < 1500) {
             AccessibilityNodeInfo x = q.poll();
             n++;
             if (x == null) continue;

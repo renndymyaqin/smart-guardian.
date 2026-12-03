@@ -137,6 +137,8 @@ public final class Store {
     // ---------- filter konten & doomscrolling ----------
     public static boolean filterOn(Context c) { return p(c).getBoolean("filterOn", true); }
     public static void setFilterOn(Context c, boolean v) { p(c).edit().putBoolean("filterOn", v).apply(); }
+    public static boolean strictOn(Context c) { return p(c).getBoolean("strictOn", false); }
+    public static void setStrictOn(Context c, boolean v) { p(c).edit().putBoolean("strictOn", v).apply(); }
     public static boolean doomOn(Context c) { return p(c).getBoolean("doomOn", true); }
     public static void setDoomOn(Context c, boolean v) { p(c).edit().putBoolean("doomOn", v).apply(); }
     /** Waktu konten positif hari ini per aplikasi (tidak memakan kuota harian). */

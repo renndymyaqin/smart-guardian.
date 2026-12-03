@@ -3,6 +3,6 @@
     android:description="@string/protector_desc"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagDefault"
+    android:accessibilityFlags="flagDefault|flagIncludeNotImportantViews|flagReportViewIds"
     android:notificationTimeout="300"
     android:canRetrieveWindowContent="true" />

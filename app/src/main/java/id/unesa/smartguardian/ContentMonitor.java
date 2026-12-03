@@ -39,6 +39,14 @@ public final class ContentMonitor {
         return false;
     }
 
+    private static final String[] STRICT = {"com.twitter.android", "telegram", "org.thunderdog.challegram", "com.reddit.frontpage", "com.tumblr", "com.michatapp"};
+
+    /** Aplikasi yang diblokir penuh saat Mode ketat aktif. */
+    public static boolean isStrictApp(String pkg) {
+        for (String p : STRICT) if (pkg.contains(p)) return true;
+        return false;
+    }
+
     public static boolean isFiltered(String pkg) {
         if (isFeed(pkg)) return true;
         for (String p : FILTER_ONLY) if (pkg.contains(p)) return true;
@@ -51,12 +59,24 @@ public final class ContentMonitor {
             "nsfw", "onlyfans", "fansly", "hentai", "rule34", "r18", "xxx", "jav", "sange", "colmek", "coli", "ngewe",
             "memek", "kontol", "toket", "ngentot", "entot", "bugil", "telanjang", "mesum", "bispak", "lendir", "vcs",
             "openbo", "nude", "nudes", "naked", "boobs", "pussy", "dick", "horny", "milf", "camgirl", "sexcam", "sextape",
-            "pemersatubangsa", "pemersatu", "indo18", "viral18", "simontok", "avtub"
+            "pemersatubangsa", "pemersatu", "indo18", "viral18", "simontok", "avtub",
+            "blowjob", "handjob", "cumshot", "creampie", "deepthroat", "squirt", "fingering", "masturbasi", "masturbate",
+            "jilmek", "sepong", "ngocok", "crot", "ewean", "pentil", "desahan", "sex", "seks", "sexy", "fuck", "fucking",
+            "hardcore", "threesome", "hotwife", "bdsm", "fetish", "lingerie", "topless", "bokepindo",
+            "bokepviral", "indoviral", "viralindo", "skandal18", "vcsindo", "colmeks", "sangean", "horni", "angetin",
+            "omek", "jav18", "xnxxx", "porno18", "pornoindo"
     };
     private static final String[] ADULT_P = {
             "open bo", "video syur", "konten dewasa", "adult content", "link bokep", "link viral 18",
             "full video tanpa sensor", "tanpa sensor", "video panas", "vcs berbayar", "jual konten", "real sex", "porn video",
-            "only fans", "sex video", "video sex", "video seks"
+            "only fans", "sex video", "video sex", "video seks",
+            // label konten sensitif bawaan X/Twitter, Reddit, Telegram, dll.
+            "potentially sensitive", "sensitive content", "sensitive material", "sensitive media", "konten sensitif",
+            "berpotensi sensitif", "media sensitif", "materi sensitif", "konten yang berpotensi", "content warning: adult",
+            "nudity", "ketelanjangan", "graphic sexual", "konten seksual",
+            "sexual content", "nsfw content", "mature content", "konten dewasa", "this profile may include",
+            "profil ini mungkin", "link di bio", "link in bio 18", "full vid", "full video di", "cek bio", "dm for content",
+            "jasa vcs", "open vcs", "pemersatu bangsa"
     };
     private static final String[] GAMBLE_W = {
             "judol", "togel", "sbobet", "maxwin", "gacor", "slot88", "slot777", "pragmatic", "olympus", "mahjong ways",

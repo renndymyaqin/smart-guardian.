@@ -150,6 +150,14 @@ public class RulesActivity extends Activity {
         f2.setChecked(Store.doomOn(this));
         f2.setOnCheckedChangeListener((x, v) -> { Store.setDoomOn(this, v); Store.log(this, "Deteksi doomscrolling: " + (v ? "aktif" : "mati")); });
         fc.addView(f2);
+        Switch f3 = new Switch(this);
+        f3.setText("Mode ketat: blokir penuh X/Twitter, Telegram, Reddit, Tumblr, MiChat");
+        f3.setTextColor(Ui.NAVY);
+        f3.setPadding(0, Ui.dp(this, 10), 0, 0);
+        f3.setChecked(Store.strictOn(this));
+        f3.setOnCheckedChangeListener((x, v) -> { Store.setStrictOn(this, v); Store.log(this, "Mode ketat: " + (v ? "aktif" : "mati")); });
+        fc.addView(f3);
+        fc.addView(Ui.text(this, "Video/foto dewasa tanpa tulisan tidak bisa dikenali dari teks. Di aplikasi yang banyak konten seperti itu, mode ketat memblokir aplikasinya sepenuhnya (bisa dibuka 15 menit dengan PIN).", 12.5f, Ui.MUTED, false));
         boolean dm = Store.demo(this);
         fc.addView(Ui.text(this, "Doomscrolling = " + ContentMonitor.minSwipes(dm) + "+ geseran dalam " + ContentMonitor.windowMs(dm) / 60000
                 + " menit dengan konten mayoritas bukan positif. Konten edukatif, ibadah, olahraga, dan keterampilan tidak memakan batas harian dan tidak memicu pengingat.", 13, Ui.MUTED, false));
