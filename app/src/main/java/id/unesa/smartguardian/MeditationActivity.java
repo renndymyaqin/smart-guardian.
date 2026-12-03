@@ -31,7 +31,7 @@ import java.util.Random;
  * Ruang: pilih musik latar dan latihan. Sesi: ilustrasi orang bermeditasi di tengah aura cahaya
  * yang mengembang–mengempis, musik latar, lonceng tiap fase napas, getar halus, dan panduan kalimat.
  */
-public class MeditationActivity extends Activity {
+public class MeditationActivity extends Activity implements HeartRate.Listener {
 
     // id, judul, keterangan, detik, pola (tarik, tahan, hembus, tahan), label pola, warna
     static final Object[][] MODES = {
@@ -49,7 +49,8 @@ public class MeditationActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private Sound sound;
     private BreathView stage;
-    private TextView phaseTv, countTv, cueTv, timeTv, trackTv, soundBtn;
+    private TextView phaseTv, countTv, cueTv, timeTv, trackTv, soundBtn, hrTv;
+    private int hrFirst, hrLast;
     private View bar;
     private GradientDrawable bg;
     private int left, total, breaths;
@@ -238,6 +239,12 @@ public class MeditationActivity extends Activity {
         countTv = Ui.text(this, "", 18, Color.parseColor("#7DD3FC"), true);
         countTv.setGravity(Gravity.CENTER);
         col.addView(countTv);
+        hrTv = Ui.text(this, "", 14, Color.parseColor("#FDA4AF"), true);
+        hrTv.setGravity(Gravity.CENTER);
+        hrTv.setVisibility(View.GONE);
+        col.addView(hrTv);
+        hrFirst = 0; hrLast = 0;
+        if (HeartRate.enabled(this)) { HeartRate.start(this); HeartRate.listen(this); }
         cueTv = Ui.text(this, GUIDE[0], 14, Color.parseColor("#DBEAFE"), false);
         cueTv.setGravity(Gravity.CENTER);
         cueTv.setMinLines(2);
@@ -396,6 +403,7 @@ public class MeditationActivity extends Activity {
         if (colorAnim != null) colorAnim.cancel();
         if (done && Store.soundOn(this)) sound.end();
         sound.stop();
+        HeartRate.unlisten(this);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         checkin(done);
     }
@@ -422,6 +430,15 @@ public class MeditationActivity extends Activity {
         st.addView(statBox(breaths + "", "napas sadar", 8));
         st.addView(statBox("+" + (spent >= 20 ? (done ? 20 : 8) : 0), "XP", 8));
         c.addView(st);
+        if (hrFirst > 0 && hrLast > 0) {
+            TextView hr = Ui.text(this, "♥  Detak jantung dari smartband: " + hrFirst + " → " + hrLast + " bpm"
+                    + (hrLast < hrFirst ? "  (turun " + (hrFirst - hrLast) + ")" : ""), 14, Color.parseColor("#BE123C"), true);
+            hr.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+            hr.setBackground(Ui.round(Color.parseColor("#FFF1F2"), Ui.dp(this, 14)));
+            LinearLayout.LayoutParams hlp = Ui.fullW(this, 12);
+            c.addView(hr, hlp);
+            if (spent >= 20) Store.log(this, "Detak saat meditasi: " + hrFirst + " → " + hrLast + " bpm");
+        }
         c.addView(Ui.label(this, "Bagaimana perasaanmu sekarang?"));
         String[][] moods = {{"😌", "Tenang"}, {"🎯", "Lebih fokus"}, {"😕", "Masih gelisah"}, {"😴", "Lelah"}, {"🙂", "Biasa saja"}};
         LinearLayout grid = Ui.row(this);
@@ -477,5 +494,14 @@ public class MeditationActivity extends Activity {
 
     static void open(android.content.Context c, boolean fromGuard) {
         c.startActivity(new Intent(c, MeditationActivity.class).putExtra("fromGuard", fromGuard).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    @Override public void onHeart(int bpm, String status) {
+        if (hrTv == null || !running) return;
+        if (bpm <= 0) { hrTv.setVisibility(View.GONE); return; }
+        if (hrFirst == 0) hrFirst = bpm;
+        hrLast = bpm;
+        hrTv.setVisibility(View.VISIBLE);
+        hrTv.setText("♥ " + bpm + " bpm");
     }
 }

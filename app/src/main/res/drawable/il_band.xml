@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp" android:height="220dp" android:viewportWidth="320" android:viewportHeight="220">
+    <path android:pathData="M160 23.44C219.4 19.01 273.4 58.86 268 112C265.84 165.14 214 202.33 154.6 200.56C89.8 198.79 46.6 160.71 52 107.57C56.32 58.86 100.6 26.1 160 23.44Z" android:fillColor="#EEF4FF"/>
+    <path android:pathData="M160 47.12C206.2 43.68 248.2 74.67 244 116C242.32 157.33 202 186.26 155.8 184.88C105.4 183.5 71.8 153.88 76 112.56C79.36 74.67 113.8 49.19 160 47.12Z" android:fillColor="#DBEAFE" android:fillAlpha="0.55"/>
+    <path android:pathData="M282,38 C283.2,44.8 283.2,44.8 290,46 C283.2,47.2 283.2,47.2 282,54 C280.8,47.2 280.8,47.2 274,46 C280.8,44.8 280.8,44.8 282,38 Z" android:fillColor="#FCD34D"/>
+    <path android:pathData="M40,164 C40.9,169.1 40.9,169.1 46,170 C40.9,170.9 40.9,170.9 40,176 C39.1,170.9 39.1,170.9 34,170 C39.1,169.1 39.1,169.1 40,164 Z" android:fillColor="#0EA5E9"/>
+    <!-- tali smartband -->
+    <path android:pathData="M136,20h48a6,6 0 0 1 6,6v168a6,6 0 0 1 -6,6h-48a6,6 0 0 1 -6,-6v-168a6,6 0 0 1 6,-6Z" android:fillColor="#1E3A8A"/>
+    <path android:pathData="M150,34h20M150,48h20M150,172h20M150,186h20" android:strokeColor="#3B82F6" android:strokeWidth="4" android:strokeLineCap="round"/>
+    <!-- badan perangkat -->
+    <path android:pathData="M124,62h72a16,16 0 0 1 16,16v64a16,16 0 0 1 -16,16h-72a16,16 0 0 1 -16,-16v-64a16,16 0 0 1 16,-16Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="108" android:startY="62" android:endX="212" android:endY="158">
+                <item android:offset="0" android:color="#0B1F4D"/>
+                <item android:offset="1" android:color="#1E293B"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M128,70h64a10,10 0 0 1 10,10v60a10,10 0 0 1 -10,10h-64a10,10 0 0 1 -10,-10v-60a10,10 0 0 1 10,-10Z" android:fillColor="#0F172A"/>
+    <!-- hati -->
+    <path android:pathData="M160,104 C160,96 148,92 144,100 C140,108 152,116 160,122 C168,116 180,108 176,100 C172,92 160,96 160,104 Z" android:fillColor="#F43F5E"/>
+    <path android:pathData="M126,134 L140,134 L146,126 L152,142 L158,130 L194,130" android:strokeColor="#38BDF8" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <!-- gelombang sinyal ke ponsel -->
+    <path android:pathData="M224,92 C232,100 232,120 224,128" android:strokeColor="#2563EB" android:strokeWidth="5" android:strokeLineCap="round" android:strokeAlpha="0.8"/>
+    <path android:pathData="M238,82 C252,96 252,124 238,138" android:strokeColor="#0EA5E9" android:strokeWidth="5" android:strokeLineCap="round" android:strokeAlpha="0.6"/>
+    <path android:pathData="M96,92 C88,100 88,120 96,128" android:strokeColor="#2563EB" android:strokeWidth="5" android:strokeLineCap="round" android:strokeAlpha="0.8"/>
+    <path android:pathData="M82,82 C68,96 68,124 82,138" android:strokeColor="#0EA5E9" android:strokeWidth="5" android:strokeLineCap="round" android:strokeAlpha="0.6"/>
+</vector>

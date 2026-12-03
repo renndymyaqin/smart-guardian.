@@ -234,6 +234,7 @@ public class MainActivity extends Activity {
         list.addView(item(R.drawable.nav_calm, "Jurnal reflektif", false, () -> startActivity(new Intent(this, JournalActivity.class))));
         list.addView(item(R.drawable.nav_quest, "Tantangan offline", false, () -> startActivity(new Intent(this, ChallengeActivity.class))));
         list.addView(item(R.drawable.nav_insights, "Aturan pemakaian & filter", false, () -> startActivity(new Intent(this, RulesActivity.class))));
+        list.addView(item(R.drawable.nav_calm, "Smartband & detak jantung", false, () -> SmartbandActivity.open(this)));
         list.addView(section("AKUN"));
         list.addView(item(R.drawable.nav_profile, "Masuk sebagai orang tua / guru", false, () -> { Roles.logout(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }));
         list.addView(item(R.drawable.nav_profile, Roles.pin(this, Roles.USER).isEmpty() ? "Kunci akunku dengan PIN" : "Hapus PIN akunku", false, this::userPin));
@@ -376,6 +377,30 @@ public class MainActivity extends Activity {
         stat(stats, String.valueOf(Store.stat(this, "journal")), "Jurnal");
         card.addView(stats);
         c.addView(card);
+
+        // Smartband
+        LinearLayout hb0 = Ui.card(this);
+        LinearLayout hrow = Ui.row(this);
+        hrow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        hrow.addView(Ui.text(this, "♥", 30, Color.parseColor("#F43F5E"), true));
+        LinearLayout hcol = Ui.column(this);
+        hcol.setPadding(Ui.dp(this, 14), 0, 0, 0);
+        hcol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (HeartRate.enabled(this)) {
+            int bpmNow = HeartRate.bpm();
+            int[] hs = HeartRate.todaySummary(this);
+            hcol.addView(Ui.text(this, bpmNow > 0 ? bpmNow + " bpm" : "Smartband terpasang", 17, Ui.NAVY, true));
+            hcol.addView(Ui.text(this, hs[1] > 0 ? "Rata-rata hari ini " + hs[0] + " bpm · " + HeartRate.status() : HeartRate.status(), 12.5f, Ui.MUTED, false));
+        } else {
+            hcol.addView(Ui.text(this, "Punya smartband?", 16, Ui.NAVY, true));
+            hcol.addView(Ui.text(this, "Hubungkan Xiaomi, Amazfit, Samsung, Huawei, dll. sebagai sinyal pendukung.", 12.5f, Ui.MUTED, false));
+        }
+        hrow.addView(hcol);
+        hrow.addView(Ui.text(this, "›", 24, Ui.BLUE, true));
+        hb0.addView(hrow);
+        hb0.setOnClickListener(v -> SmartbandActivity.open(this));
+        Ui.pressable(hb0);
+        c.addView(hb0);
 
         LinearLayout clue = Ui.blueCard(this);
         clue.addView(Ui.text(this, "COMPANION CLUE", 11, Color.parseColor("#BAE6FD"), true));

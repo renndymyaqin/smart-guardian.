@@ -71,6 +71,8 @@ public class GuardService extends Service {
     private long lastQuery = 0, lastTick = 0, lastRefresh = 0, lastNotif = 0, lastLimitedSeen = 0;
     private long contMs = 0;
     private int tierShown = 0;
+    private long hrCheckedAt = 0;
+    private boolean hrHigh = false, hrBoosted = false;
     private long pauseUntil = 0;
     private String day = Store.today();
     private final Map<String, Long> used = new HashMap<>();
@@ -99,6 +101,7 @@ public class GuardService extends Service {
         lastQuery = Usage.startOfDay();
         lastTick = System.currentTimeMillis();
         Store.log(this, "Penjaga dinyalakan (" + Store.limits(this).size() + " aplikasi dibatasi)");
+        if (HeartRate.enabled(this)) HeartRate.start(this);
     }
 
     @Override
@@ -112,6 +115,7 @@ public class GuardService extends Service {
     public void onDestroy() {
         h.removeCallbacksAndMessages(null);
         hide();
+        HeartRate.stop();
         super.onDestroy();
     }
 
@@ -211,7 +215,17 @@ public class GuardService extends Service {
             return;
         }
         contMs += dt;
-        long[] t = Store.tiersMs(this);
+        long[] t = Store.tiersMs(this).clone();
+        // Detak jantung = sinyal pendukung: hanya menaikkan keyakinan saat pola pemakaian sudah berjalan lama.
+        if (now - hrCheckedAt > 15_000L) { hrCheckedAt = now; hrHigh = HeartRate.enabled(this) && HeartRate.elevated(this); }
+        long[] base = t.clone();
+        if (hrHigh) for (int i = 0; i < t.length; i++) t[i] = (long) (t[i] * HeartRate.BOOST);
+        int next = (contMs >= t[2] && tierShown < 3) ? 3 : (contMs >= t[1] && tierShown < 2) ? 2 : (contMs >= t[0] && tierShown < 1) ? 1 : 0;
+        if (next > 0 && contMs < base[next - 1]) {
+            hrBoosted = true;
+            Store.inc(this, "hr");
+            Store.log(this, "Sinyal detak jantung mendukung (" + HeartRate.bpm() + " bpm) → tingkat " + next + " lebih awal");
+        }
         if (contMs >= t[2] && tierShown < 3) {
             tierShown = 3;
             pauseUntil = now + Store.pauseMin(this) * 60_000L;
@@ -323,6 +337,7 @@ public class GuardService extends Service {
         LinearLayout card = baseCard(level == 1 ? "🌱" : "🧭",
                 level == 1 ? "Waktunya jeda sejenak" : "Kamu sudah cukup lama di sini",
                 "Kamu memakai " + Usage.label(this, pkg) + " " + Ui.mins(contMs) + " tanpa jeda. Sisa batas harian: " + Ui.mins(Math.max(0, leftMs)) + ".");
+        addHeartNote(card);
         List<Button> acts = new ArrayList<>();
         Button med = Ui.button(this, "Masuk ruang meditasi", true);
         med.setOnClickListener(v -> { contMs = 0; tierShown = 0; hide(); MeditationActivity.open(this, true); });
@@ -346,6 +361,7 @@ public class GuardService extends Service {
     private void showPause(String pkg) {
         LinearLayout card = baseCard("⏸", "Jeda " + Store.pauseMin(this) + " menit dulu",
                 "Sesuai kesepakatan, setelah pemakaian panjang tanpa henti " + Usage.label(this, pkg) + " dijeda sementara. Gunakan waktu ini untuk bernapas.");
+        addHeartNote(card);
         countdown = Ui.text(this, "", 30, Ui.BLUE, true);
         countdown.setGravity(Gravity.CENTER);
         card.addView(countdown);
@@ -488,6 +504,19 @@ public class GuardService extends Service {
     private LinearLayout baseCard(String icon, String title, String sub) { return Cards.base(this, icon, title, sub); }
 
     /** Pertanyaan growth mindset: tombol aksi baru aktif setelah dijawab. */
+    /** Catatan singkat saat sinyal detak jantung ikut mendukung. Tidak menyebut emosi/diagnosis. */
+    private void addHeartNote(LinearLayout card) {
+        if (!hrBoosted) return;
+        hrBoosted = false;
+        int b = HeartRate.bpm();
+        TextView t = Ui.text(this, "♥ Detak jantungmu" + (b > 0 ? " (" + b + " bpm)" : "") + " sedang di atas detak istirahatmu, jadi pengingat ini muncul sedikit lebih awal. Coba tarik napas pelan.", 13, Color.parseColor("#BE123C"), false);
+        t.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        t.setBackground(Ui.round(Color.parseColor("#FFF1F2"), Ui.dp(this, 12)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(this, 8);
+        card.addView(t, lp);
+    }
+
     private void addQuestion(LinearLayout card, List<Button> acts) { Cards.question(this, card, acts); }
 
     /** Buka darurat: PIN pendamping jika ada, jika tidak tekan lama. */

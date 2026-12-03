@@ -125,6 +125,13 @@ public class GuardianActivity extends Activity {
             }
             c.addView(row);
         }
+        if (HeartRate.enabled(this)) {
+            int hrSig = 0;
+            for (String d : days) hrSig += Store.statOn(this, d, "hr");
+            TextView ht = Ui.text(this, "♥ Smartband terhubung · sinyal detak jantung ikut mendukung pengingat " + hrSig + " kali dalam 7 hari. Angka detak jantung " + kid + " tidak ditampilkan di sini.", 12.5f, Ui.NAVY, false);
+            ht.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), 0);
+            c.addView(ht);
+        }
         TextView pv = Ui.text(this, "🔒 Tidak ditampilkan: isi jurnal, nama situs atau konten, isi chat, dan lokasi. " + kid + " tetap bisa melihat seluruh datanya sendiri.", 12, Ui.MUTED, false);
         pv.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), 0);
         c.addView(pv);
