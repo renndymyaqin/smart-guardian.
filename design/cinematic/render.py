@@ -110,19 +110,18 @@ def climber(d,x,yb,h,s):
     d.line([((x+h*0.28)*s,(yb-h*0.66)*s),((x+h*0.32)*s,yb*s)],fill=255,width=int(h*0.025*s))  # tongkat
 
 W,H=1600,1000
-# 1. FAJAR — harapan baru: orang berdiri di puncak menyambut matahari
-img=vgrad(H,W,[(0,'#1E1B4B'),(0.35,'#7C3AED'),(0.6,'#F472B6'),(0.78,'#FDBA74'),(1,'#FDE68A')])
-sx,sy=W*0.62,H*0.62
+# 1. FAJAR — harapan baru: orang berdiri di puncak menyambut matahari (figur di kanan atas, area bawah untuk teks)
+img=vgrad(H,W,[(0,'#1E1B4B'),(0.3,'#7C3AED'),(0.5,'#F472B6'),(0.62,'#FDBA74'),(1,'#FDE68A')])
+sx,sy=W*0.42,H*0.5
 glow(img,sx,sy,W*0.45,'#FDBA74',0.55); glow(img,sx,sy,W*0.12,'#FFF7ED',1.0); glow(img,sx,sy,W*0.04,'#FFFFFF',1)
 rays(img,sx,sy,'#FFEDD5',16,0.18,spread=(3.3,6.1))
-for i,(base,amp,col,al) in enumerate([(0.6,90,'#C084FC',0.55),(0.68,110,'#9D4EDD',0.75),(0.77,120,'#5B21B6',0.9)]):
+for i,(base,amp,col,al) in enumerate([(0.5,80,'#C084FC',0.55),(0.58,100,'#9D4EDD',0.75),(0.68,110,'#5B21B6',0.9)]):
     layer(img,ridge(W,base*H,amp,1.7,10+i),col,al,1.2); fog(img,base*H-20,base*H+120,'#FBCFE8',0.18)
-xs=np.arange(W); cliff=H*0.80+((xs-W*0.33)/(W*0.2))**2*60+ridge(W,0,10,1.9,77)
-cliff=np.where(xs>W*0.58,H*1.2,cliff)
+xs=np.arange(W); cliff=H*0.5+((xs-W*0.76)/(W*0.16))**2*55+ridge(W,0,8,1.9,77)
 layer(img,cliff,'#1E1035',1,1)
-layer(img,ridge(W,0.93*H,40,1.8,40),'#140B26',1,1)
-put_svg(img,P_RAISE,'0 0 100 200',W*0.33-55,H*0.80-218,110,220,'#1E1035')
-particles(img,70,'#FFE4E6',1,3,0.1,0.7,0.6,7)
+layer(img,ridge(W,0.86*H,40,1.8,40),'#140B26',1,1)
+fx=int(W*0.76); put_svg(img,P_RAISE,'0 0 100 200',fx-50,cliff[fx]-196,100,200,'#1E1035')
+particles(img,70,'#FFE4E6',1,3,0.1,0.6,0.6,7)
 finish(img,'cine_fajar',(1080,675))
 
 # 1b. versi potret untuk splash
