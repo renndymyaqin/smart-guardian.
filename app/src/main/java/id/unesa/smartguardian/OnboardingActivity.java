@@ -78,6 +78,7 @@ public class OnboardingActivity extends Activity {
         sv.removeAllViews();
         sv.addView(col);
         sv.scrollTo(0, 0);
+        sv.post(() -> Ui.reveal(col));
         return col;
     }
 

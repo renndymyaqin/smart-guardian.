@@ -136,19 +136,47 @@ cx,cy=204,131
 s+=[P(f"M{cx},{cy+16} C{cx-22},{cy+2} {cx-20},{cy-16} {cx-9},{cy-16} C{cx-4},{cy-16} {cx},{cy-11} {cx},{cy-9} C{cx},{cy-11} {cx+4},{cy-16} {cx+9},{cy-16} C{cx+20},{cy-16} {cx+22},{cy+2} {cx},{cy+16} Z",ROSE)]
 s+=[spark(232,56,10,SUN),spark(252,80,6,SKY)]
 ill['il_hello']=s
-# mindful
-s=base_bg()
-s+=[P(C(160,112,92),None,0.22,SKY,3),P(C(160,112,70),None,0.4,SKY,3),P(C(160,112,50),SKY,0.08)]
-s+=[P(E(160,168,58,13),NAVY,0.12)]
-s+=[P("M136,108 C136,96 184,96 184,108 L194,152 L126,152 Z",G(126,96,194,152,(0,BLUE),(1,BLUED)))]
-s+=[P(E(160,156,52,14),NAVY)]
-s+=[P("M136,112 C124,124 118,138 116,150",None,1,BLUE,11),P("M184,112 C196,124 202,138 204,150",None,1,BLUE,11)]
-s+=[P(C(114,150,7),SKIN),P(C(206,150,7),SKIN)]
-s+=[P(RR(154,84,12,14,5),SKIN),P(C(160,72,17),SKIN),P("M143,70 C143,56 177,54 177,70 C172,63 150,62 143,70 Z",NAVY)]
-s+=[P("M153,74 C155,76 157,76 159,74",None,1,NAVY,1.8),P("M162,74 C164,76 166,76 168,74",None,1,NAVY,1.8),P("M156,82 C158,84 162,84 164,82",None,1,ROSE,1.8)]
-for x,y,r in [(70,74,1),(252,70,-1),(238,150,1)]:
-    s+=[P(tf("M0,8 C0,-2 7,-8 16,-8 C16,1 9,8 0,8 Z",r,x,y,1),MINT,0.85)]
+# mindful: orang duduk bersila (lotus) bermeditasi di atas bunga teratai, dengan cahaya tenang & musik
+PINK="#F9A8D4"; PINKL="#FBCFE8"; LAV="#C4B5FD"
+s=[blob(160,112,108,SOFT), blob(160,116,84,ICE,0.55), spark(282,46,8,SUN), spark(40,170,6,SKY), P(C(52,44,5),SKY,0.35)]
+s+=[P(C(160,96,88),SKY,0.07),P(C(160,96,68),SKY,0.10),P(C(160,96,48),WHITE,0.55),P(C(160,96,88),None,0.35,SKY,1.6)]
+FIG0=len(s)
+# teratai
+def rot(d, sx, sy, ang, dx, dy):
+    toks=re.findall(r'[MLCQZ]|-?\d*\.?\d+', d); nums=[]; out=''; buf=[]
+    ca,sa=math.cos(math.radians(ang)),math.sin(math.radians(ang))
+    res=[]; pend=[]
+    for t in toks:
+        if t in 'MLCQZ': res.append(t); continue
+        pend.append(float(t))
+        if len(pend)==2:
+            x,y=pend[0]*sx,pend[1]*sy; pend=[]
+            res.append(f(x*ca-y*sa+dx)+','+f(x*sa+y*ca+dy))
+    return ' '.join(res).replace('M ','M').replace('C ','C').replace(' Z','Z')
+PET="M0,0 C-0.5,-0.3 -0.4,-0.82 0,-1 C0.4,-0.82 0.5,-0.3 0,0 Z"
+for ang,col,h,dx in [(-72,PINKL,46,-74),(72,PINKL,46,74),(-46,PINK,60,-58),(46,PINK,60,58),(-22,PINKL,62,-34),(22,PINKL,62,34)]:
+    s+=[P(rot(PET,32,h,ang,160+dx,194),col)]
+s+=[P(E(160,192,84,11),MINT,0.9),P(E(160,189,72,8),MINTL)]
+# kaki bersila
+s+=[P("M90,170 C90,150 122,142 160,147 C198,142 230,150 230,170 C230,181 200,185 160,183 C120,185 90,181 90,170 Z",G(90,142,230,185,(0,BLUED),(1,NAVY)))]
+s+=[P("M118,166 C134,158 152,160 166,168",None,1,BLUE,3,),P(E(136,160,10,5.5),SKIN),P(E(186,160,10,5.5),SKIN)]
+# badan
+s+=[P("M136,94 C136,86 184,86 184,94 L193,150 C177,157 143,157 127,150 Z",G(127,86,193,156,(0,"#3B82F6"),(1,BLUED)))]
+s+=[P("M150,88 L160,104 L170,88 Z",SKIN)]
+# lengan ke lutut + tangan mudra
+s+=[P("M139,98 C128,114 116,132 106,150",None,1,"#3B82F6",12),P("M181,98 C192,114 204,132 214,150",None,1,"#3B82F6",12)]
+s+=[P(C(104,153,8),SKIN),P(C(216,153,8),SKIN),P(C(100,149,3.2),None,1,"#D4A27F",1.6),P(C(220,149,3.2),None,1,"#D4A27F",1.6)]
+# kepala
+s+=[P(RR(153,74,14,16,6),SKIN),P(C(160,60,20),SKIN),P(C(160,34,8.5),NAVY),P("M140,58 C139,40 181,38 180,58 C175,48 165,45 160,46 C153,45 145,48 140,58 Z",NAVY)]
+s+=[P("M149,61 C151,64 155,64 157,61",None,1,NAVY,1.8),P("M163,61 C165,64 169,64 171,61",None,1,NAVY,1.8),P("M155,70 C158,72.5 162,72.5 165,70",None,1,ROSE,1.8),P(C(149,67,3.2),ROSE,0.25),P(C(171,67,3.2),ROSE,0.25)]
+FIG1=len(s)
+# not musik melayang
+def note(x,y,sc,col):
+    return [P(E(x,y,5.5*sc,4.2*sc),col),P(RR(x+4.2*sc,y-20*sc,2.2*sc,20*sc,1),col),P(f"M{f(x+6.4*sc)},{f(y-20*sc)} C{f(x+14*sc)},{f(y-17*sc)} {f(x+15*sc)},{f(y-11*sc)} {f(x+11*sc)},{f(y-7*sc)} C{f(x+12*sc)},{f(y-12*sc)} {f(x+10*sc)},{f(y-14*sc)} {f(x+6.4*sc)},{f(y-14*sc)} Z",col)]
+s+=note(236,74,1.1,BLUED)+note(258,98,0.8,SKY)+note(82,84,0.9,LAV)
+s+=[P(tf("M0,8 C0,-2 7,-8 16,-8 C16,1 9,8 0,8 Z",1,62,128,1),MINT,0.85),P(tf("M0,8 C0,-2 7,-8 16,-8 C16,1 9,8 0,8 Z",-1,262,140,1),MINT,0.85)]
 ill['il_mindful']=s
+ill['il_meditator']=[P(E(160,150,118,70),WHITE,0.06),P(E(160,150,92,56),WHITE,0.06)]+s[FIG0:FIG1]
 # journal (sunrise + notebook)
 s=base_bg()
 s+=[P("M96,120 A64,64 0 0 1 224,120 Z",G(96,56,224,120,(0,SUN),(1,AMBER)),0.9)]

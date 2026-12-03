@@ -172,4 +172,10 @@ public final class Store {
     /** Jam pagi: jurnal pagi ditawarkan pukul 04.00–13.59. */
     public static boolean morningWindow() { int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); return h >= 4 && h < 14; }
     public static boolean shouldAskMorning(Context c) { return onboarded(c) && morningWindow() && !morningDone(c) && !morningSnoozed(c); }
+
+    // ---------- suara meditasi ----------
+    public static String track(Context c) { return p(c).getString("track", "pad"); }
+    public static void setTrack(Context c, String v) { p(c).edit().putString("track", v).apply(); }
+    public static boolean soundOn(Context c) { return p(c).getBoolean("soundOn", true); }
+    public static void setSoundOn(Context c, boolean v) { p(c).edit().putBoolean("soundOn", v).apply(); }
 }

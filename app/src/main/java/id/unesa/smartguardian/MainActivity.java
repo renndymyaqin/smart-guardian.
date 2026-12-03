@@ -107,7 +107,10 @@ public class MainActivity extends Activity {
         }
         content.removeAllViews();
         content.addView(c);
+        if (!tab.equals(lastTab)) Ui.reveal(c);
+        lastTab = tab;
     }
+    private String lastTab = "";
 
     private void title(LinearLayout c, String t, String sub) {
         int il = tab.equals("calm") ? R.drawable.il_mindful : tab.equals("ins") ? R.drawable.il_insights : tab.equals("quest") ? R.drawable.il_trophy

@@ -116,6 +116,7 @@ public class ChallengeActivity extends Activity implements SensorEventListener {
         c.addView(back);
         sv.removeAllViews();
         sv.addView(c);
+        Ui.reveal(c);
     }
 
     private void start(String id) {

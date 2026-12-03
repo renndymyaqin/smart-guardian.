@@ -96,6 +96,19 @@ public final class Ui {
 
     public static LinearLayout hero(Context c, String title, String sub, int illus) { return hero(c, title, sub, illus, false); }
 
+    /** Animasi masuk bertahap untuk isi halaman (fade + geser naik). */
+    public static void reveal(android.view.ViewGroup g) {
+        int n = Math.min(g.getChildCount(), 14);
+        for (int i = 0; i < g.getChildCount(); i++) {
+            android.view.View v = g.getChildAt(i);
+            v.setAlpha(0f);
+            v.setTranslationY(dp(c(v), 18));
+            v.animate().alpha(1f).translationY(0).setStartDelay(Math.min(i, n) * 45L).setDuration(380)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+    private static Context c(android.view.View v) { return v.getContext(); }
+
     public static TextView label(Context c, String s) {
         TextView t = text(c, s.toUpperCase(), 11, BLUE, true);
         t.setLetterSpacing(0.06f);
@@ -135,7 +148,14 @@ public final class Ui {
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         b.setTextColor(primary ? Color.WHITE : BLUE);
-        b.setBackground(round(primary ? BLUE : SOFT, dp(c, 16)));
+        android.graphics.drawable.Drawable base;
+        if (primary) {
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Color.parseColor("#3B82F6"), BLUE, BLUE_D});
+            g.setCornerRadius(dp(c, 16));
+            base = g;
+        } else base = round(SOFT, dp(c, 16));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(primary ? Color.argb(70, 255, 255, 255) : Color.argb(40, 37, 99, 235)), base, null));
+        b.setMinHeight(dp(c, 50));
         b.setStateListAnimator(null);
         b.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
         b.setLayoutParams(fullW(c, 8));
@@ -144,8 +164,10 @@ public final class Ui {
 
     public static LinearLayout card(Context c) {
         LinearLayout l = column(c);
-        l.setBackground(round(Color.WHITE, dp(c, 20)));
-        l.setElevation(dp(c, 2));
+        GradientDrawable g = round(Color.WHITE, dp(c, 20));
+        g.setStroke(dp(c, 1), Color.parseColor("#E6EDF8"));
+        l.setBackground(g);
+        l.setElevation(dp(c, 1.5f));
         int p = dp(c, 16);
         l.setPadding(p, p, p, p);
         l.setLayoutParams(fullW(c, 12));
@@ -177,7 +199,8 @@ public final class Ui {
     /** Pilihan yang bisa dicentang, dengan judul dan keterangan. */
     public static LinearLayout option(Context c, String title, String sub, boolean on) {
         LinearLayout l = column(c);
-        l.setBackground(stroke(c, on ? Color.parseColor("#EFF5FF") : Color.WHITE, on ? BLUE : Color.parseColor("#DCE5F5")));
+        l.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(40, 37, 99, 235)),
+                stroke(c, on ? Color.parseColor("#EFF5FF") : Color.WHITE, on ? BLUE : Color.parseColor("#DCE5F5")), null));
         int p = dp(c, 14);
         l.setPadding(p, p, p, p);
         l.setLayoutParams(fullW(c, 8));
