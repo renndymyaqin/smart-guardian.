@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="admin_desc">Mencegah Smart Guardian dihapus diam-diam selama aturan pemakaian berjalan. Tidak mengunci layar, tidak menghapus data, dan tidak membaca isi HP.</string>
-    <string name="protector_desc">Pelindung Smart Guardian. Selama aturan pemakaian berjalan: (1) mencegah Smart Guardian dihentikan paksa, dihapus, atau dicabut izinnya tanpa PIN pendamping; (2) membaca teks yang tampil di aplikasi media sosial, Telegram, dan browser untuk memblokir konten 18+ dan judi online serta mendeteksi doomscrolling (konten positif tetap boleh); (3) menyalakan ulang penjaga bila dimatikan sistem. Teks hanya diolah di ponsel, tidak disimpan dan tidak dikirim ke mana pun.</string>
+    <string name="protector_desc">Pelindung Smart Guardian. Selama aturan pemakaian berjalan: (1) mencegah Smart Guardian dihentikan paksa, dihapus, atau dicabut izinnya tanpa PIN pendamping; (2) membaca teks yang tampil di aplikasi media sosial, aplikasi pesan, dan browser untuk memblokir konten 18+ dan judi online serta mendeteksi doomscrolling (konten positif tetap boleh); (3) menyalakan ulang penjaga bila dimatikan sistem. Teks hanya diolah di ponsel, tidak disimpan dan tidak dikirim ke mana pun.</string>
 </resources>

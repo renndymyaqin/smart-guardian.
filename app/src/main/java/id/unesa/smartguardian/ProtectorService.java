@@ -154,26 +154,26 @@ public class ProtectorService extends AccessibilityService {
             if (uv == ContentMonitor.WEB_MEDIA && now > strictOkUntil) {
                 ContentMonitor.Verdict wv = new ContentMonitor.Verdict();
                 wv.kind = ContentMonitor.ADULT;
-                wv.reason = ContentMonitor.host(url) + " di browser dikunci. Video di versi web tidak bisa disaring, jadi pakai aplikasinya saja";
+                wv.reason = "Situs ini dikunci di browser karena videonya tidak bisa disaring";
                 Store.inc(this, "media");
-                Store.log(this, "Versi web media dikunci: " + ContentMonitor.host(url));
+                Store.log(this, "Situs media berisiko di browser dikunci");
                 performGlobalAction(GLOBAL_ACTION_BACK);
                 showContentBlock(wv, pkg);
                 return;
             }
             if (uv == ContentMonitor.STRICT_SITE && now > strictOkUntil) {
                 Store.inc(this, "strict");
-                Store.log(this, "Mode ketat: " + ContentMonitor.host(url) + " di browser diblokir");
+                Store.log(this, "Mode ketat: situs di browser diblokir");
                 performGlobalAction(GLOBAL_ACTION_BACK);
-                showStrict(pkg, ContentMonitor.host(url) + " (lewat browser)");
+                showStrict(pkg, "Situs ini");
                 return;
             }
             if (uv == ContentMonitor.ADULT && Store.filterOn(this)) {
                 ContentMonitor.Verdict bv = new ContentMonitor.Verdict();
                 bv.kind = ContentMonitor.ADULT;
-                bv.reason = "Situs atau pencarian dewasa (" + ContentMonitor.host(url) + ")";
+                bv.reason = "Situs atau pencarian dewasa";
                 Store.inc(this, "adult");
-                Store.log(this, "Situs dewasa diblokir: " + ContentMonitor.host(url));
+                Store.log(this, "Situs dewasa diblokir di browser");
                 performGlobalAction(GLOBAL_ACTION_BACK);
                 showContentBlock(bv, pkg);
                 return;

@@ -157,7 +157,7 @@ public class RulesActivity extends Activity {
         c.addView(Ui.label(this, "Filter konten & doomscrolling"));
         LinearLayout fc = Ui.card(this);
         Switch f1 = new Switch(this);
-        f1.setText("Blokir konten 18+ dan judi online (TikTok, IG, X/Twitter, Telegram, browser, dll.)");
+        f1.setText("Blokir konten 18+ dan judi online di media sosial dan browser");
         f1.setTextColor(Ui.NAVY);
         f1.setChecked(Store.filterOn(this));
         f1.setOnCheckedChangeListener((x, v) -> { Store.setFilterOn(this, v); Store.log(this, "Filter 18+ & judi: " + (v ? "aktif" : "mati")); });
@@ -170,14 +170,14 @@ public class RulesActivity extends Activity {
         f2.setOnCheckedChangeListener((x, v) -> { Store.setDoomOn(this, v); Store.log(this, "Deteksi doomscrolling: " + (v ? "aktif" : "mati")); });
         fc.addView(f2);
         Switch f3 = new Switch(this);
-        f3.setText("Mode ketat: blokir penuh X/Twitter, Telegram, Reddit, Tumblr, MiChat");
+        f3.setText("Mode ketat: blokir penuh aplikasi media sosial yang paling sering memuat konten dewasa");
         f3.setTextColor(Ui.NAVY);
         f3.setPadding(0, Ui.dp(this, 10), 0, 0);
         f3.setChecked(Store.strictOn(this));
         f3.setOnCheckedChangeListener((x, v) -> { Store.setStrictOn(this, v); Store.log(this, "Mode ketat: " + (v ? "aktif" : "mati")); });
         fc.addView(f3);
         Switch f4 = new Switch(this);
-        f4.setText("Kunci video & foto layar penuh di X/Twitter, Telegram, Reddit, serta X/Telegram versi web dan situs pengunduh videonya (disarankan)");
+        f4.setText("Kunci video & foto layar penuh di media sosial berisiko, termasuk versi web-nya (disarankan)");
         f4.setTextColor(Ui.NAVY);
         f4.setPadding(0, Ui.dp(this, 10), 0, 0);
         f4.setChecked(Store.mediaLock(this));
