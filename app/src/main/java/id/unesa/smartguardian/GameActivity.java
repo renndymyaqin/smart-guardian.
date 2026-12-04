@@ -121,6 +121,9 @@ public class GameActivity extends Activity implements GameView.Host {
         hs.addView(lv);
         c.addView(hs);
 
+        Button jl = Ui.button(this, "🏙  Jelajah Kota: studi kasus Rumah · Sekolah · Masyarakat", true);
+        jl.setOnClickListener(v -> JelajahActivity.open(this));
+        c.addView(jl, Ui.fullW(this, 14));
         Button mis = Ui.button(this, "🎯  Misi Minat: tes RIASEC lewat praktik", false);
         mis.setOnClickListener(v -> missions());
         c.addView(mis, Ui.fullW(this, 14));

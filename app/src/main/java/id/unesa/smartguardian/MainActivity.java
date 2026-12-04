@@ -237,6 +237,7 @@ public class MainActivity extends Activity {
         list.addView(item(R.drawable.nav_insights, "Aturan pemakaian & filter", false, () -> startActivity(new Intent(this, RulesActivity.class))));
         list.addView(item(R.drawable.nav_calm, "Smartband & detak jantung", false, () -> SmartbandActivity.open(this)));
         list.addView(item(R.drawable.nav_quest, "Game: Petualangan Bertumbuh", false, () -> GameActivity.open(this)));
+        list.addView(item(R.drawable.nav_quest, "Game: Jelajah Kota (studi kasus)", false, () -> JelajahActivity.open(this)));
         list.addView(section("AKUN"));
         list.addView(item(R.drawable.nav_profile, "Masuk sebagai orang tua / guru", false, () -> { Roles.logout(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }));
         list.addView(item(R.drawable.nav_profile, Roles.pin(this, Roles.USER).isEmpty() ? "Kunci akunku dengan PIN" : "Hapus PIN akunku", false, this::userPin));
