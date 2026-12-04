@@ -239,6 +239,7 @@ public class MainActivity extends Activity {
         list.addView(section("AKUN"));
         list.addView(item(R.drawable.nav_profile, "Masuk sebagai orang tua / guru", false, () -> { Roles.logout(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }));
         list.addView(item(R.drawable.nav_profile, Roles.pin(this, Roles.USER).isEmpty() ? "Kunci akunku dengan PIN" : "Hapus PIN akunku", false, this::userPin));
+        list.addView(item(R.drawable.nav_profile, "Reset akun & mulai dari awal", false, () -> AccountReset.start(this, false)));
         list.addView(section("BANTUAN"));
         list.addView(item(R.drawable.nav_home, "Lihat tutorial lagi", false, () -> { tab = "home"; render(); content.scrollTo(0, 0); content.postDelayed(this::startTour, 500); }));
         list.addView(item(R.drawable.nav_profile, "Izin & privasi", false, () -> { tab = "me"; render(); }));
