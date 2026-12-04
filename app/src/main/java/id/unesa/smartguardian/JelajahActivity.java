@@ -708,6 +708,7 @@ public class JelajahActivity extends Activity {
         private final List<Object[]> npcs = new ArrayList<>();    // {role, x (dalam lebar latar), Bitmap}
         private final List<Object[]> props = new ArrayList<>();
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), tx = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final RectF d = new RectF(), talkR = new RectF();
         private float px = 0.5f, vx, worldW, time;     // px dalam satuan "layar" (0..worldW)
         private float py, vy, invuln;                  // tinggi lompatan (satuan tinggi layar)
@@ -802,7 +803,7 @@ public class JelajahActivity extends Activity {
             int start = (int) Math.floor(-off / bw);
             for (int i = start; i * bw + off < W; i++) {
                 d.set(i * bw + off, 0, (i + 1) * bw + off, H);
-                c.drawBitmap((i & 1) == 0 ? bg : bgFlip, null, d, p);
+                c.drawBitmap((i & 1) == 0 ? bg : bgFlip, null, d, bp);
             }
             float ground = H * 0.93f;
             // properti
@@ -867,14 +868,14 @@ public class JelajahActivity extends Activity {
         private void drawBottom(Canvas c, Bitmap b, float cx, float bottom, float h, boolean flip) {
             float w = b.getWidth() * h / b.getHeight();
             d.set(cx - w / 2, bottom - h, cx + w / 2, bottom);
-            if (flip) { c.save(); c.scale(-1, 1, d.centerX(), d.centerY()); c.drawBitmap(b, null, d, p); c.restore(); }
-            else c.drawBitmap(b, null, d, p);
+            if (flip) { c.save(); c.scale(-1, 1, d.centerX(), d.centerY()); c.drawBitmap(b, null, d, bp); c.restore(); }
+            else c.drawBitmap(b, null, d, bp);
         }
 
         private void drawCenter(Canvas c, Bitmap b, float cx, float cy, float h) {
             float w = b.getWidth() * h / b.getHeight();
             d.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
-            c.drawBitmap(b, null, d, p);
+            c.drawBitmap(b, null, d, bp);
         }
 
         private float bL, bR, bY, rad, bJ;

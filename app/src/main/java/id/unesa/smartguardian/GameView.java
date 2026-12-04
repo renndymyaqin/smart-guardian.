@@ -33,6 +33,8 @@ public class GameView extends View {
     private Bitmap bg, golemB, vortexB, shieldB, starB, springB, platB;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Paint khusus gambar: selalu opak, tidak ikut transparansi HUD/overlay. */
+    private final Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Rect src = new Rect();
     private final RectF dst = new RectF();
 
@@ -311,7 +313,7 @@ public class GameView extends View {
         // latar parallax + lapisan gelap
         float bh = H, bw = bg.getWidth() * bh / bg.getHeight();
         float off = -(cam * 0.25f) % bw;
-        for (float x = off; x < W; x += bw) { dst.set(x, 0, x + bw, bh); c.drawBitmap(bg, null, dst, p); }
+        for (float x = off; x < W; x += bw) { dst.set(x, 0, x + bw, bh); c.drawBitmap(bg, null, dst, bp); }
         p.setColor(Color.argb(105, 10, 8, 40)); c.drawRect(0, 0, W, H, p);
 
         // tanah
@@ -395,8 +397,8 @@ public class GameView extends View {
     }
 
     private void draw(Canvas c, Bitmap b, boolean flip) {
-        if (flip) { c.save(); c.scale(-1, 1, dst.centerX(), dst.centerY()); c.drawBitmap(b, null, dst, p); c.restore(); }
-        else c.drawBitmap(b, null, dst, p);
+        if (flip) { c.save(); c.scale(-1, 1, dst.centerX(), dst.centerY()); c.drawBitmap(b, null, dst, bp); c.restore(); }
+        else c.drawBitmap(b, null, dst, bp);
     }
 
     /** Platform dari 3 potongan sprite pulau (kiri, tengah berulang, kanan). */
@@ -407,15 +409,15 @@ public class GameView extends View {
         float cap = sw * 0.28f;
         int capSrc = (int) (bw * 0.28f);
         float top = y - 0.18f * h;                  // rumput sedikit di atas garis pijak
-        src.set(0, 0, capSrc, bh); dst.set(x, top, x + cap, top + sh); c.drawBitmap(platB, src, dst, p);
-        src.set(bw - capSrc, 0, bw, bh); dst.set(x + w - cap, top, x + w, top + sh); c.drawBitmap(platB, src, dst, p);
+        src.set(0, 0, capSrc, bh); dst.set(x, top, x + cap, top + sh); c.drawBitmap(platB, src, dst, bp);
+        src.set(bw - capSrc, 0, bw, bh); dst.set(x + w - cap, top, x + w, top + sh); c.drawBitmap(platB, src, dst, bp);
         float mid = sw * 0.44f;
         src.set(capSrc, 0, bw - capSrc, bh);
         for (float xx = x + cap; xx < x + w - cap; xx += mid) {
             float e = Math.min(xx + mid, x + w - cap);
             int srcR = capSrc + (int) ((bw - 2 * capSrc) * (e - xx) / mid);
             src.set(capSrc, 0, srcR, bh);
-            dst.set(xx, top, e, top + sh); c.drawBitmap(platB, src, dst, p);
+            dst.set(xx, top, e, top + sh); c.drawBitmap(platB, src, dst, bp);
         }
     }
 
