@@ -111,6 +111,11 @@ public final class Store {
         try { return new JSONArray(p(c).getString("journal", "[]")); } catch (Exception e) { return new JSONArray(); }
     }
     public static void addJournal(Context c, String mood, String text, GrowthMindset.Result r) {
+        addJournal(c, mood, text, r, "", false);
+    }
+
+    /** Jurnal + kondisi dari Teman Cerita. Hanya di perangkat; tidak pernah ditampilkan ke orang tua/guru. */
+    public static void addJournal(Context c, String mood, String text, GrowthMindset.Result r, String cond, boolean heavy) {
         try {
             JSONArray a = journal(c);
             JSONObject o = new JSONObject();
@@ -120,6 +125,8 @@ public final class Store {
             o.put("text", text);
             o.put("score", r.score);
             o.put("label", r.label);
+            if (!cond.isEmpty()) o.put("cond", cond);
+            o.put("heavy", heavy);
             a.put(o);
             while (a.length() > 60) a.remove(0);
             p(c).edit().putString("journal", a.toString()).apply();

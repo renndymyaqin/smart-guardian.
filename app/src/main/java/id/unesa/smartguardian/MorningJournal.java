@@ -89,9 +89,27 @@ public final class MorningJournal {
             Store.setMorningDone(a);
             Store.addXp(a, 20);
             Store.log(a, "Jurnal pagi ditulis");
-            res.setText("✓ Tersimpan. Pola pikir: " + r.label + ". " + r.feedback);
+            TemanCerita.Reading em = TemanCerita.read(gr + ". " + go + ". " + st, mood[0]);
+            if (em.cond.heavy()) {
+                res.setText("✓ Tersimpan. " + TemanCerita.morningLine(em, Store.name(a)));
+                res.setTextColor(Ui.NAVY);
+            } else {
+                res.setText("✓ Tersimpan. " + TemanCerita.morningLine(em, Store.name(a)) + " Pola pikir: " + r.label + ".");
+            }
             save.setEnabled(false);
-            save.postDelayed(onDone, 1400);
+            if (em.cond.heavy() || mood[0].contains("Sedih") || mood[0].contains("Cemas")) {
+                Button talk = Ui.button(a, "Ceritakan ke Teman Cerita", true);
+                String seed = (gr + " " + go + " " + st).trim();
+                talk.setOnClickListener(v2 -> a.startActivity(new android.content.Intent(a, JournalActivity.class)
+                        .putExtra("mood", mood[0].replaceAll("^\\S+\\s", ""))
+                        .putExtra("seed", em.cond.heavy() ? seed : "")));
+                c.addView(talk);
+                Button later = Ui.button(a, "Lanjut ke hariku", false);
+                later.setOnClickListener(v2 -> onDone.run());
+                c.addView(later);
+            } else {
+                save.postDelayed(onDone, 1400);
+            }
         });
         c.addView(save);
         c.addView(res);
