@@ -236,6 +236,7 @@ public class MainActivity extends Activity {
         list.addView(item(R.drawable.nav_quest, "Tantangan offline", false, () -> startActivity(new Intent(this, ChallengeActivity.class))));
         list.addView(item(R.drawable.nav_insights, "Aturan pemakaian & filter", false, () -> startActivity(new Intent(this, RulesActivity.class))));
         list.addView(item(R.drawable.nav_calm, "Smartband & detak jantung", false, () -> SmartbandActivity.open(this)));
+        list.addView(item(R.drawable.nav_quest, "Game: Petualangan Bertumbuh", false, () -> GameActivity.open(this)));
         list.addView(section("AKUN"));
         list.addView(item(R.drawable.nav_profile, "Masuk sebagai orang tua / guru", false, () -> { Roles.logout(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }));
         list.addView(item(R.drawable.nav_profile, Roles.pin(this, Roles.USER).isEmpty() ? "Kunci akunku dengan PIN" : "Hapus PIN akunku", false, this::userPin));
@@ -403,6 +404,30 @@ public class MainActivity extends Activity {
         hb0.setOnClickListener(v -> SmartbandActivity.open(this));
         Ui.pressable(hb0);
         c.addView(hb0);
+
+        // Game petualangan
+        LinearLayout gm = Ui.column(this);
+        gm.setBackground(Ui.round(Color.parseColor("#1E1B4B"), Ui.dp(this, 22)));
+        gm.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        LinearLayout.LayoutParams gml = Ui.fullW(this, 12);
+        gm.setLayoutParams(gml);
+        LinearLayout grow = Ui.row(this);
+        grow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.widget.ImageView gi = new android.widget.ImageView(this);
+        gi.setImageResource(Store.p(this).getBoolean("gGirl", false) ? R.drawable.g_girl3 : R.drawable.g_boy3);
+        grow.addView(gi, new LinearLayout.LayoutParams(Ui.dp(this, 60), Ui.dp(this, 76)));
+        LinearLayout gc = Ui.column(this);
+        gc.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        gc.addView(Ui.text(this, "Petualangan Pikiran Bertumbuh", 16, Color.WHITE, true));
+        gc.addView(Ui.text(this, "Kalahkan Monster Pikiran Tetap & Lingkaran Setan dengan merangkai kata.", 12.5f, Color.parseColor("#C7D2FE"), false));
+        grow.addView(gc, new LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.ImageView go2 = new android.widget.ImageView(this);
+        go2.setImageResource(R.drawable.g_golem);
+        grow.addView(go2, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
+        gm.addView(grow);
+        gm.setOnClickListener(v -> GameActivity.open(this));
+        Ui.pressable(gm);
+        c.addView(gm);
 
         LinearLayout clue = Ui.blueCard(this);
         clue.addView(Ui.text(this, "COMPANION CLUE", 11, Color.parseColor("#BAE6FD"), true));

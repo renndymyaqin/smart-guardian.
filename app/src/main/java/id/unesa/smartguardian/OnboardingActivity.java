@@ -414,6 +414,7 @@ public class OnboardingActivity extends Activity {
                 Map<String, Integer> sc = new LinkedHashMap<>();
                 for (String k : t.keySet()) sc.put(k, Math.round(20 + t.get(k) / (4f * Math.max(1, cnt.get(k))) * 80));
                 Store.setRiasec(this, sc);
+                Store.p(this).edit().remove("riasecQ").apply();
                 Store.log(this, "Tes RIASEC selesai (" + n + " pernyataan)");
                 next();
             });
