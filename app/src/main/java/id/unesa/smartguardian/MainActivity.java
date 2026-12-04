@@ -115,6 +115,7 @@ public class MainActivity extends Activity {
         if (content == null) return;
         String rl = Roles.current(this);
         if (Roles.PARENT.equals(rl) || Roles.TEACHER.equals(rl)) { startActivity(new Intent(this, GuardianActivity.class)); finish(); return; }
+        if (!Monster.done(this) && Usage.granted(this)) { startActivity(new Intent(this, MonsterActivity.class)); return; }
         if (Store.enabled(this) && Perms.all(this)) startForegroundService(new Intent(this, GuardService.class));
         // Pertama kali dibuka hari ini dan niat belum diisi → langsung ke tab Rencana
         if (!Planner.hasIntention(this) && !Store.shouldAskMorning(this) && !Store.p(this).getBoolean("asked" + Store.today(), false)
