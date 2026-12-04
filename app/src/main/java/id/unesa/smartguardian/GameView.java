@@ -25,6 +25,7 @@ public class GameView extends View {
         void onLevelDone(int stars, int monsters, int mistakes);
         void onGameOver();
         void onPauseTapped();
+        void onNpc(String role, int idx);
     }
 
     // ------------------------------------------------------------------ aset
@@ -54,6 +55,10 @@ public class GameView extends View {
     private final List<Thing> starL = new ArrayList<>(), springL = new ArrayList<>(), shieldL = new ArrayList<>(),
             golemL = new ArrayList<>(), vortexL = new ArrayList<>();
     private Thing boss;
+    private final List<Thing> npcL = new ArrayList<>();
+    private final java.util.Map<String, Bitmap> npcB = new java.util.HashMap<>();
+    private Bitmap bangB, doneB;
+    private int npcIdx = -1;
     private final List<float[]> particles = new ArrayList<>();   // x,y,vx,vy,life,color
     private Thing engaged;
     private int engagedKind;
@@ -78,6 +83,8 @@ public class GameView extends View {
         springB = BitmapFactory.decodeResource(getResources(), R.drawable.g_spring, o);
         platB = BitmapFactory.decodeResource(getResources(), R.drawable.g_platform, o);
         txt.setTypeface(Typeface.DEFAULT_BOLD);
+        bangB = BitmapFactory.decodeResource(getResources(), R.drawable.j_bang, o);
+        doneB = BitmapFactory.decodeResource(getResources(), R.drawable.j_bstar, o);
         setKeepScreenOn(true);
     }
 
@@ -91,6 +98,14 @@ public class GameView extends View {
         for (float[] v : lv.vortex) { Thing t = thing(v[0], v[1]); t.a = v[0]; t.phase = (float) (Math.random() * 6); vortexL.add(t); }
         boss = null;
         if (lv.boss > 0) { boss = thing(lv.boss, 9); boss.hp = 2; }
+        npcL.clear();
+        BitmapFactory.Options o = new BitmapFactory.Options(); o.inScaled = false;
+        for (int i = 0; i < lv.npcX.length; i++) {
+            Thing t = thing(lv.npcX[i], 9); npcL.add(t);
+            String r = lv.npcRole[i];
+            Integer res = JelajahActivity.SPRITE.get(r);
+            if (!npcB.containsKey(r) && res != null) npcB.put(r, BitmapFactory.decodeResource(getResources(), res, o));
+        }
         hearts = 3; stars = 0; monsters = 0; mistakes = 0; hasShield = false; finished = false; paused = false;
         checkpoint = 2; respawn();
         last = 0;
@@ -137,6 +152,19 @@ public class GameView extends View {
     }
 
     public void setPaused(boolean v) { paused = v; last = 0; invalidate(); }
+
+    /** Hasil kasus dari tokoh: berhasil → perisai + 1 nyawa. Tidak ada hukuman bila belum berhasil. */
+    public void npcResolve(boolean ok) {
+        if (ok) {
+            hasShield = true;
+            hearts = Math.min(3, hearts + 1);
+            burst(px, py - 1, Color.parseColor("#7DD3FC"), 20);
+            GameSound.play(getContext(), "shield");
+        }
+        px += 1.2f;
+        invuln = 1.5f;
+        paused = false; last = 0; invalidate();
+    }
 
     // ------------------------------------------------------------------ fisika
 
@@ -216,6 +244,16 @@ public class GameView extends View {
             if (Math.abs(v.x - px) < 1.1f && Math.abs(vy0 - (py - PH / 2)) < 1.5f && invuln <= 0) { engage(v, 1); return; }
         }
         if (boss != null && boss.alive && touch(boss, 1.6f, 3.4f)) { engage(boss, 2); return; }
+        // tokoh: ketika didekati, mereka menyapa dan memberi kasus (sekali per tokoh)
+        for (int i = 0; i < npcL.size(); i++) {
+            Thing t = npcL.get(i);
+            if (t.alive && onGround && Math.abs(t.x - px) < 0.9f && Math.abs(t.y - py) < 0.6f) {
+                t.alive = false; npcIdx = i; paused = true; vx = 0;
+                GameSound.play(getContext(), "talk");
+                host.onNpc(lv.npcRole[i], i);
+                return;
+            }
+        }
 
         // partikel
         for (int i = particles.size() - 1; i >= 0; i--) {
@@ -291,6 +329,17 @@ public class GameView extends View {
         for (Thing t : springL) {
             float sq = Math.max(0, t.squish) * 0.25f;
             drawBottom(c, springB, t.x * T - cam, t.y * T, 1.1f * T * (1 - sq), false);
+        }
+        for (int i = 0; i < npcL.size(); i++) {
+            Thing t = npcL.get(i);
+            Bitmap nb = npcB.get(lv.npcRole[i]);
+            if (nb == null) continue;
+            float nx = t.x * T - cam;
+            if (nx < -3 * T || nx > getWidth() + 3 * T) continue;
+            drawBottom(c, nb, nx, t.y * T, 2.1f * T, t.x > px);
+            drawB(c, t.alive ? bangB : doneB, nx, (t.y - 2.6f) * T + (float) Math.sin(time * 4 + i) * 0.12f * T, 0.8f * T, false);
+            txt.setColor(Color.WHITE); txt.setTextSize(0.3f * T); txt.setTextAlign(Paint.Align.CENTER);
+            c.drawText(JelajahActivity.NAME.getOrDefault(lv.npcRole[i], ""), nx, (t.y + 0.45f) * T, txt);
         }
         for (Thing g : golemL) if (g.alive) drawBottom(c, golemB, g.x * T - cam, g.y * T, 2.3f * T, g.phase < 0);
         if (boss != null && boss.alive) {

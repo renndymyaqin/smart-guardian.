@@ -93,6 +93,9 @@ public final class GameData {
         public float[][] ground, plat, star, spring, shield, golem, vortex;
         public float[] sign;
         public float boss = -1, goal;
+        /** Tokoh yang ditemui: {x} dan perannya (lihat JelajahActivity.NAME). */
+        public float[] npcX = new float[0];
+        public String[] npcRole = new String[0];
     }
 
     public static Level level(int i) {
@@ -109,6 +112,8 @@ public final class GameData {
                 l.golem = new float[][]{{20, 14, 21}, {50, 44, 51}, {68, 60, 76}};
                 l.vortex = new float[][]{};
                 l.sign = new float[]{26, 56};
+                l.npcX = new float[]{11, 56};
+                l.npcRole = new String[]{"kakek", "teman1"};
                 l.goal = 86;
                 break;
             case 1:
@@ -122,6 +127,8 @@ public final class GameData {
                 l.golem = new float[][]{{66, 56, 69}};
                 l.vortex = new float[][]{{24, 6.5f}, {47, 6.5f}, {88, 6.5f}};
                 l.sign = new float[]{21, 55};
+                l.npcX = new float[]{30, 81};
+                l.npcRole = new String[]{"pembimbing", "anakmuda"};
                 l.goal = 96;
                 break;
             default:
@@ -136,6 +143,8 @@ public final class GameData {
                 l.vortex = new float[][]{{27, 6}, {58, 6}, {84, 7}};
                 l.boss = 98;
                 l.sign = new float[]{19, 51, 67};
+                l.npcX = new float[]{5, 52, 92};
+                l.npcRole = new String[]{"mentor", "teman2", "buguru"};
                 l.goal = 106;
         }
         return l;

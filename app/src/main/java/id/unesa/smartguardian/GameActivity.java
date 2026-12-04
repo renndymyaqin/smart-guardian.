@@ -186,7 +186,7 @@ public class GameActivity extends Activity implements GameView.Host {
         k.addView(Ui.text(this, "LEVEL " + (idx + 1), 12, GOLD, true));
         k.addView(Ui.text(this, game.levelName(), 22, Color.WHITE, true));
         k.addView(Ui.text(this, game.levelIntro(), 14, Color.parseColor("#DDD6FE"), false));
-        k.addView(Ui.text(this, "◀ ▶ untuk berjalan · ketuk sisi kanan layar untuk melompat · ambil perisai untuk menembus satu monster", 12, Color.parseColor("#A5B4FC"), false));
+        k.addView(Ui.text(this, "◀ ▶ untuk berjalan · ketuk sisi kanan layar untuk melompat · ambil perisai untuk menembus satu monster · bantu tokoh bertanda ❗ untuk dapat perisai dan nyawa", 12, Color.parseColor("#A5B4FC"), false));
         Button go = Ui.button(this, "Mulai!", true);
         go.setOnClickListener(v -> { closeOverlay(); game.setPaused(false); });
         k.addView(go);
@@ -203,6 +203,135 @@ public class GameActivity extends Activity implements GameView.Host {
                 game.resolve(ok);
             });
         });
+    }
+
+    private int npcRes = R.drawable.j_mentor;
+
+    /** Tokoh di level petualangan memberi satu kasus dari bank Jelajah (sortir / rangkai / tulis ulang). */
+    @Override public void onNpc(String role, int idx) {
+        runOnUiThread(() -> {
+            List<JelajahBank.Q> pool = new ArrayList<>();
+            java.util.Set<String> seen = Store.p(this).getStringSet("jSeen", new java.util.HashSet<>());
+            for (JelajahBank.Q q : JelajahBank.ALL) if (q.type != 'P' && !seen.contains("" + q.id)) pool.add(q);
+            if (pool.isEmpty()) for (JelajahBank.Q q : JelajahBank.ALL) if (q.type != 'P') pool.add(q);
+            JelajahBank.Q q = pool.get(rnd.nextInt(pool.size()));
+            Integer res = JelajahActivity.SPRITE.get(role);
+            npcRes = res == null ? R.drawable.j_mentor : res;
+            String name = JelajahActivity.NAME.getOrDefault(role, "");
+            LinearLayout k = panel();
+            LinearLayout h = Ui.row(this);
+            h.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView im = new ImageView(this); im.setImageResource(npcRes);
+            h.addView(im, new LinearLayout.LayoutParams(Ui.dp(this, 60), Ui.dp(this, 90)));
+            LinearLayout hc = Ui.column(this);
+            hc.setPadding(Ui.dp(this, 12), 0, 0, 0);
+            hc.addView(Ui.text(this, name.toUpperCase(), 12, GOLD, true));
+            hc.addView(Ui.text(this, "Penjaga, aku butuh bantuanmu sebelum kamu lanjut!", 16, Color.WHITE, true));
+            hc.addView(Ui.text(this, q.title + ": " + (q.type == 'T' ? "aku terjebak pikiran ini, " + q.prompt : q.prompt), 14, Color.parseColor("#DDD6FE"), false));
+            h.addView(hc, new LinearLayout.LayoutParams(0, -2, 1f));
+            k.addView(h);
+            k.addView(Ui.text(this, "Kalau berhasil, kamu mendapat perisai dan satu nyawa. Kalau belum, tidak ada hukuman.", 12.5f, Color.parseColor("#A5B4FC"), false));
+            Button go = Ui.button(this, "Bantu " + name, true);
+            go.setOnClickListener(v -> npcChallenge(q));
+            k.addView(go);
+            showOverlay(k);
+        });
+    }
+
+    private void npcDone(JelajahBank.Q q, boolean ok) {
+        java.util.Set<String> sn = new java.util.HashSet<>(Store.p(this).getStringSet("jSeen", new java.util.HashSet<>()));
+        sn.add("" + q.id);
+        Store.p(this).edit().putStringSet("jSeen", sn).apply();
+        Store.mindsetAnswer(this, ok);
+        Store.inc(this, ok ? "jOk" : "jTry");
+        game.npcResolve(ok);
+    }
+
+    private void npcChallenge(JelajahBank.Q q) {
+        if (q.type == 'R') {
+            puzzle(new GameData.Puzzle(q.title, q.prompt, q.items, q.decoys, q.lesson), 4, ok -> npcDone(q, ok));
+        } else if (q.type == 'K') {
+            npcSort(q, 0, 0, new ArrayList<>());
+        } else {
+            npcRewrite(q, 0);
+        }
+    }
+
+    private void npcSort(JelajahBank.Q q, int i, int right, List<String> wrong) {
+        if (i >= q.items.length) {
+            boolean ok = right >= Math.ceil(q.items.length * 0.8);
+            LinearLayout r = panel();
+            r.addView(Ui.text(this, ok ? "BERHASIL! KAMU DAPAT PERISAI + 1 ♥" : "BELUM TEPAT, TIDAK APA-APA", 13, ok ? GOLD : Color.parseColor("#FCA5A5"), true));
+            r.addView(Ui.text(this, "Benar " + right + " dari " + q.items.length + (wrong.isEmpty() ? "" : "\nPerhatikan: " + String.join("; ", wrong)), 15, Color.WHITE, true));
+            r.addView(Ui.text(this, q.lesson, 13.5f, Color.parseColor("#DDD6FE"), false));
+            Button go = Ui.button(this, "Lanjut bertualang", true);
+            go.setOnClickListener(v -> { closeOverlay(); npcDone(q, ok); });
+            r.addView(go);
+            GameSound.play(this, ok ? "rescue" : "wrong");
+            showOverlay(r);
+            return;
+        }
+        String it = q.items[i];
+        boolean in = it.endsWith("+");
+        String label = it.substring(0, it.length() - 1);
+        LinearLayout k = panel();
+        k.addView(Ui.text(this, q.prompt + "  (" + (i + 1) + "/" + q.items.length + ")", 13, Color.parseColor("#C7D2FE"), false));
+        TextView card = Ui.text(this, label, 21, Color.WHITE, true);
+        card.setGravity(Gravity.CENTER);
+        card.setBackground(pill(Color.parseColor("#4338CA"), Color.parseColor("#A5B4FC")));
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20));
+        k.addView(card, Ui.fullW(this, 10));
+        LinearLayout bins = Ui.row(this);
+        bins.setPadding(0, Ui.dp(this, 12), 0, 0);
+        TextView a = tile("✋ Bisa kukendalikan"); a.setGravity(Gravity.CENTER); a.setBackground(pill(Color.parseColor("#16A34A"), Color.WHITE));
+        TextView b = tile("🌧 Di luar kendaliku"); b.setGravity(Gravity.CENTER); b.setBackground(pill(Color.parseColor("#475569"), Color.WHITE));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -2, 1f);
+        bl.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+        bins.addView(a, bl);
+        bins.addView(b, new LinearLayout.LayoutParams(bl));
+        k.addView(bins);
+        View.OnClickListener pick = v -> {
+            boolean ok = (v == a) == in;
+            GameSound.play(this, ok ? "correct" : "wrong");
+            if (!ok) wrong.add(label + " → " + (in ? "bisa kukendalikan" : "di luar kendali"));
+            npcSort(q, i + 1, right + (ok ? 1 : 0), wrong);
+        };
+        a.setOnClickListener(pick);
+        b.setOnClickListener(pick);
+        showOverlay(k);
+    }
+
+    private void npcRewrite(JelajahBank.Q q, int attempt) {
+        LinearLayout k = panel();
+        k.addView(Ui.text(this, "💭 " + q.prompt, 17, Color.WHITE, true));
+        k.addView(Ui.text(this, attempt == 0 ? "Tulis ulang dengan kata-katamu sendiri: jujur, tapi fokus pada yang bisa dilakukan."
+                : "Hampir! Pakai kata seperti \u201Cbelum\u201D, \u201Cbisa\u201D, \u201Cmencoba\u201D, atau \u201Clangkah\u201D.", 13, Color.parseColor("#C7D2FE"), false));
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setHint("Aku belum…");
+        e.setHintTextColor(Color.parseColor("#94A3B8"));
+        e.setTextColor(Color.parseColor("#1E1B4B"));
+        e.setMinLines(2);
+        e.setBackground(pill(Color.WHITE, Color.parseColor("#A5B4FC")));
+        e.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        k.addView(e, Ui.fullW(this, 8));
+        Button go = Ui.button(this, "Kirim", true);
+        go.setOnClickListener(v -> {
+            String ans = e.getText().toString().trim();
+            int s2 = JelajahBank.score(ans);
+            if (s2 < 2 && attempt == 0) { GameSound.play(this, "wrong"); npcRewrite(q, 1); return; }
+            boolean ok = s2 >= 2;
+            GameSound.play(this, ok ? "rescue" : "wrong");
+            LinearLayout r = panel();
+            r.addView(Ui.text(this, ok ? "BERHASIL! KAMU DAPAT PERISAI + 1 ♥" : "BELUM TEPAT, TIDAK APA-APA", 13, ok ? GOLD : Color.parseColor("#FCA5A5"), true));
+            r.addView(Ui.text(this, "Contoh kalimat:\n\u201C" + q.model + "\u201D", 15, Color.WHITE, true));
+            r.addView(Ui.text(this, q.lesson, 13.5f, Color.parseColor("#DDD6FE"), false));
+            Button nx = Ui.button(this, "Lanjut bertualang", true);
+            nx.setOnClickListener(x -> { closeOverlay(); npcDone(q, ok); });
+            r.addView(nx);
+            showOverlay(r);
+        });
+        k.addView(go);
+        showOverlay(k);
     }
 
     @Override public void onLevelDone(int stars, int monsters, int mistakes) {
@@ -317,10 +446,10 @@ public class GameActivity extends Activity implements GameView.Host {
         LinearLayout k = panel();
         LinearLayout head = Ui.row(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        if (kind <= 2) {
+        if (kind <= 2 || kind == 4) {
             ImageView m = new ImageView(this);
-            m.setImageResource(kind == 1 ? R.drawable.g_vortex : R.drawable.g_golem);
-            head.addView(m, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64)));
+            m.setImageResource(kind == 4 ? npcRes : kind == 1 ? R.drawable.g_vortex : R.drawable.g_golem);
+            head.addView(m, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, kind == 4 ? 90 : 64)));
             if (kind == 1) { ObjectAnimator r = ObjectAnimator.ofFloat(m, "rotation", 0, 360); r.setDuration(2500); r.setRepeatCount(ObjectAnimator.INFINITE); r.start(); }
         }
         LinearLayout hc = Ui.column(this);
@@ -331,7 +460,7 @@ public class GameActivity extends Activity implements GameView.Host {
         head.addView(hc, new LinearLayout.LayoutParams(0, -2, 1f));
         k.addView(head);
         String task = kind == 1 ? "Putuskan lingkarannya! Susun langkah pemutusnya secara berurutan:"
-                : kind == 3 ? "Ketuk kepingan sesuai urutan yang benar:" : "Kalahkan dengan kalimat bertumbuh! Rangkai kata-katanya:";
+                : kind == 3 || kind == 4 ? "Ketuk kepingan sesuai urutan yang benar:" : "Kalahkan dengan kalimat bertumbuh! Rangkai kata-katanya:";
         TextView tk = Ui.text(this, task, 13, Color.parseColor("#C7D2FE"), false);
         tk.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
         k.addView(tk);
@@ -393,11 +522,11 @@ public class GameActivity extends Activity implements GameView.Host {
             boolean ok = next[0] == pz.answer.length;
             if (kind == 3) { cb.done(true); return; }
             LinearLayout r = panel();
-            r.addView(Ui.text(this, ok ? (kind == 1 ? "LINGKARAN TERPUTUS!" : "MONSTER RUNTUH!") : "MONSTER MASIH BERTAHAN", 13, ok ? GOLD : Color.parseColor("#FCA5A5"), true));
+            r.addView(Ui.text(this, kind == 4 ? (ok ? "BERHASIL! KAMU DAPAT PERISAI + 1 ♥" : "BELUM TEPAT, TIDAK APA-APA") : ok ? (kind == 1 ? "LINGKARAN TERPUTUS!" : "MONSTER RUNTUH!") : "MONSTER MASIH BERTAHAN", 13, ok ? GOLD : Color.parseColor("#FCA5A5"), true));
             r.addView(Ui.text(this, ok ? String.join(" ", pz.answer).replace(" ,", ",") : "Jawaban yang menumbangkannya:", 17, Color.WHITE, true));
             if (!ok) r.addView(Ui.text(this, kind == 1 ? String.join(" → ", pz.answer) : String.join(" ", pz.answer), 15, Color.parseColor("#86EFAC"), true));
             r.addView(Ui.text(this, pz.lesson, 13.5f, Color.parseColor("#DDD6FE"), false));
-            Button go = Ui.button(this, ok ? "Lanjut bertualang" : "Bangkit lagi (-1 ♥)", true);
+            Button go = Ui.button(this, ok || kind == 4 ? "Lanjut bertualang" : "Bangkit lagi (-1 ♥)", true);
             go.setOnClickListener(v -> { closeOverlay(); cb.done(ok); });
             r.addView(go);
             showOverlay(r);
