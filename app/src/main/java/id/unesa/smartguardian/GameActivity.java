@@ -53,11 +53,14 @@ public class GameActivity extends Activity implements GameView.Host {
         root.setBackgroundColor(DARK);
         setContentView(root);
         girl = Store.p(this).getBoolean("gGirl", false);
+        GameSound.init(this);
+        GameSound.music(this, R.raw.game_bgm_adventure);
         menu();
     }
 
-    @Override protected void onPause() { super.onPause(); if (game != null && overlay == null) pauseMenu(); }
-    @Override protected void onDestroy() { if (timer != null) timer.cancel(); super.onDestroy(); }
+    @Override protected void onPause() { super.onPause(); GameSound.pauseBgm(); if (game != null && overlay == null) pauseMenu(); }
+    @Override protected void onResume() { super.onResume(); GameSound.music(this, R.raw.game_bgm_adventure); GameSound.resumeBgm(this); }
+    @Override protected void onDestroy() { if (timer != null) timer.cancel(); GameSound.stopBgm(); super.onDestroy(); }
 
     @Override public void onBackPressed() {
         if (game != null && overlay == null) { pauseMenu(); return; }
@@ -127,6 +130,9 @@ public class GameActivity extends Activity implements GameView.Host {
         Button mis = Ui.button(this, "🎯  Misi Minat: tes RIASEC lewat praktik", false);
         mis.setOnClickListener(v -> missions());
         c.addView(mis, Ui.fullW(this, 14));
+        Button snd = Ui.button(this, GameSound.on(this) ? "🔊 Suara: nyala" : "🔇 Suara: mati", false);
+        snd.setOnClickListener(v -> { GameSound.setOn(this, !GameSound.on(this)); menu(); });
+        c.addView(snd);
         Button out = Ui.button(this, "Kembali", false);
         out.setOnClickListener(v -> finish());
         c.addView(out);
@@ -202,6 +208,7 @@ public class GameActivity extends Activity implements GameView.Host {
     @Override public void onLevelDone(int stars, int monsters, int mistakes) {
         runOnUiThread(() -> {
             Store.inc(this, "gWin");
+            GameSound.play(this, "win");
             Store.addXp(this, 30 + stars);
             int best = Store.p(this).getInt("gBest" + levelIdx, -1);
             android.content.SharedPreferences.Editor e = Store.p(this).edit();
@@ -231,6 +238,7 @@ public class GameActivity extends Activity implements GameView.Host {
     @Override public void onGameOver() {
         runOnUiThread(() -> {
             game.setPaused(true);
+            GameSound.play(this, "gameover");
             LinearLayout k = panel();
             k.addView(Ui.text(this, "BELUM BERHASIL", 13, Color.parseColor("#FCA5A5"), true));
             k.addView(Ui.text(this, "Gagal itu data, bukan akhir.", 22, Color.WHITE, true));
@@ -365,11 +373,13 @@ public class GameActivity extends Activity implements GameView.Host {
                     done.setBackground(pill(Color.parseColor("#16A34A"), Color.parseColor("#86EFAC")));
                     ans.addView(done);
                     done.setScaleX(0.6f); done.setScaleY(0.6f); done.animate().scaleX(1).scaleY(1).setDuration(160).start();
+                    GameSound.play(this, "correct");
                     next[0]++;
                     fb.setText("");
                     if (next[0] == pz.answer.length) { over[0] = true; finish[0].run(); }
                 } else {
                     wrong[0]++;
+                    GameSound.play(this, "wrong");
                     ObjectAnimator.ofFloat(tile, "translationX", 0, 14, -14, 10, -10, 0).setDuration(320).start();
                     fb.setText(kind == 3 ? "Belum tepat, coba kepingan lain." : "Belum tepat (" + wrong[0] + "/" + maxWrong + "). Kata “belum” juga berlaku di sini!");
                     if (wrong[0] >= maxWrong) { over[0] = true; finish[0].run(); }

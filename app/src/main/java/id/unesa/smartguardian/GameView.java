@@ -114,6 +114,7 @@ public class GameView extends View {
             burst(engaged.x, engaged.y - 1, engagedKind == 1 ? Color.parseColor("#C084FC") : Color.parseColor("#FCD34D"), 26);
             if (engaged.hp <= 0) { engaged.alive = false; monsters++; }
             else invuln = 1.2f;
+            GameSound.play(getContext(), "rescue");
             px += facingLeft ? 1.2f : -1.2f;
         } else {
             mistakes++;
@@ -131,6 +132,7 @@ public class GameView extends View {
     private void hit() {
         hearts--;
         invuln = 2f;
+        GameSound.play(getContext(), "hit");
         burst(px, py - 1, Color.parseColor("#F87171"), 12);
     }
 
@@ -163,7 +165,7 @@ public class GameView extends View {
         float target = (right ? RUN : 0) - (left ? RUN : 0);
         vx += (target - vx) * Math.min(1, dt * 12);
         if (left && !right) facingLeft = true; else if (right && !left) facingLeft = false;
-        if (jumpQ && onGround) { vy = -JUMP; onGround = false; }
+        if (jumpQ && onGround) { vy = -JUMP; onGround = false; GameSound.play(getContext(), "jump"); }
         jumpQ = false;
         vy += G * dt;
         if (vy > 30) vy = 30;
@@ -184,16 +186,19 @@ public class GameView extends View {
         // bintang
         for (Thing t : starL) if (t.alive && Math.abs(t.x - px) < 0.8f && Math.abs(t.y - (py - PH / 2)) < 1.2f) {
             t.alive = false; stars++; burst(t.x, t.y, Color.parseColor("#FDE047"), 8);
+            GameSound.play(getContext(), "star");
         }
         // perisai
         for (Thing t : shieldL) if (t.alive && Math.abs(t.x - px) < 0.9f && Math.abs(t.y - (py - PH / 2)) < 1.3f) {
             t.alive = false; hasShield = true; burst(t.x, t.y, Color.parseColor("#7DD3FC"), 16);
+            GameSound.play(getContext(), "shield");
         }
         // pegas
         for (Thing t : springL) {
             if (t.squish > 0) t.squish -= dt * 4;
             if (Math.abs(t.x - px) < 0.8f && py >= t.y - 1.1f && py <= t.y - 0.4f && vy >= 0) {
                 vy = -SPRING; onGround = false; t.squish = 1;
+                GameSound.play(getContext(), "spring");
             }
         }
         // monster
@@ -236,10 +241,12 @@ public class GameView extends View {
             hasShield = false;
             m.alive = false; monsters++;
             burst(m.x, m.y - 1, Color.parseColor("#7DD3FC"), 24);
+            GameSound.play(getContext(), "rescue");
             invuln = 0.8f;
             return;
         }
         engaged = m; engagedKind = kind; paused = true;
+        GameSound.play(getContext(), "monster");
         vx = 0;
         host.onMonster(kind, kind == 0 ? golemL.indexOf(m) : kind == 1 ? vortexL.indexOf(m) : 2 - m.hp);
     }

@@ -62,7 +62,8 @@ public class JelajahActivity extends Activity {
                 {"satpam", "Pak Satpam Hadi", R.drawable.j_satpam}, {"koki", "Bu Koki Ningsih", R.drawable.j_koki}, {"pedagang", "Pak Udin (pedagang)", R.drawable.j_pedagang},
                 {"penjual", "Mbak Tari (penjual jajanan)", R.drawable.j_penjual}, {"pemilik", "Koh Hendra (pemilik toko)", R.drawable.j_pemilik},
                 {"polisi", "Bu Polisi Wulan", R.drawable.j_polisi}, {"dokter", "dr. Arif", R.drawable.j_dokter}, {"nelayan", "Pak Darto (nelayan)", R.drawable.j_nelayan},
-                {"mentor", "Mentor AI", R.drawable.j_mentor}, {"portal", "Penjaga Gerbang", R.drawable.j_portal}
+                {"mentor", "Mentor AI", R.drawable.j_mentor}, {"portal", "Penjaga Gerbang", R.drawable.j_portal},
+                {"golem", "Monster Pikiran Tetap", R.drawable.g_golem}, {"vortex", "Lingkaran Setan", R.drawable.g_vortex}
         };
         for (Object[] o : n) { NAME.put((String) o[0], (String) o[1]); SPRITE.put((String) o[0], (Integer) o[2]); }
     }
@@ -92,6 +93,8 @@ public class JelajahActivity extends Activity {
         root.setBackgroundColor(Color.parseColor("#C7D2FE"));
         setContentView(root);
         girl = Store.p(this).getBoolean("gGirl", false);
+        GameSound.init(this);
+        GameSound.music(this, R.raw.game_bgm_town);
         map();
         int rescue = getIntent().getIntExtra("rescue", 0);
         if (rescue > 0) {
@@ -99,6 +102,10 @@ public class JelajahActivity extends Activity {
                     + "Sekarang giliranmu melawan. Pilih satu tempat dan selamatkan teman-temanmu. Setiap kasus yang kamu pecahkan melatih otot kendali dirimu.", "Siap!", this::closeOverlay);
         }
     }
+
+    @Override protected void onPause() { super.onPause(); GameSound.pauseBgm(); }
+    @Override protected void onResume() { super.onResume(); GameSound.resumeBgm(this); }
+    @Override protected void onDestroy() { GameSound.stopBgm(); super.onDestroy(); }
 
     @Override public void onBackPressed() {
         if (overlay != null) return;
@@ -172,9 +179,12 @@ public class JelajahActivity extends Activity {
         TextView how = Ui.text(this, "Cara main: jalan dengan ◀ ▶, dekati tokoh bertanda ❗ lalu ketuk Bicara. Tokoh bertanda 💬 menyimpan petunjuk untuk kasus yang sedang kamu selidiki.", 12.5f, Color.parseColor("#E0E7FF"), false);
         how.setPadding(0, Ui.dp(this, 10), 0, 0);
         c.addView(how);
+        Button snd = Ui.button(this, GameSound.on(this) ? "🔊 Suara: nyala" : "🔇 Suara: mati", false);
+        snd.setOnClickListener(v -> { GameSound.setOn(this, !GameSound.on(this)); map(); });
+        c.addView(snd, Ui.fullW(this, 10));
         Button back = Ui.button(this, "Kembali", false);
         back.setOnClickListener(v -> finish());
-        c.addView(back, Ui.fullW(this, 10));
+        c.addView(back);
     }
 
     private GradientDrawable card(int fill, int line) {
@@ -253,6 +263,7 @@ public class JelajahActivity extends Activity {
 
     void talk(String npc) {
         if (overlay != null) return;
+        GameSound.play(this, "talk");
         if (npc.equals("portal")) { portal(); return; }
         // 1) petunjuk untuk kasus yang sedang diselidiki
         for (String[] c : cluesAt.getOrDefault(npc, Collections.emptyList())) {
@@ -390,6 +401,7 @@ public class JelajahActivity extends Activity {
         View.OnClickListener pick = v -> {
             boolean chooseIn = v == a;
             boolean correct = chooseIn == in;
+            GameSound.play(this, correct ? "correct" : "wrong");
             card.animate().translationX(chooseIn ? -Ui.dp(this, 120) : Ui.dp(this, 120)).alpha(0).setDuration(200).withEndAction(() -> {
                 if (!correct) wrong.add(label + " → " + (in ? "bisa kukendalikan" : "di luar kendaliku"));
                 sort(q, i + 1, right + (correct ? 1 : 0), wrong);
@@ -452,6 +464,7 @@ public class JelajahActivity extends Activity {
             TextView d = tile(tv.getText().toString(), true);
             ans.addView(d);
             d.setScaleX(0.6f); d.setScaleY(0.6f); d.animate().scaleX(1).scaleY(1).setDuration(150).start();
+            GameSound.play(this, "correct");
             next[0]++;
             fb.setText("");
             if (next[0] == answer.length && !over[0]) { over[0] = true; cb.done(wrong[0] < 3); }
@@ -464,6 +477,7 @@ public class JelajahActivity extends Activity {
                 if (s.equals(answer[next[0]])) accept.accept(t);
                 else {
                     wrong[0]++;
+                    GameSound.play(this, "wrong");
                     ObjectAnimator.ofFloat(t, "translationX", 0, 12, -12, 8, -8, 0).setDuration(300).start();
                     fb.setText(wrong[0] >= 3 ? "Tidak apa-apa. Pakai bantuan teman atau coba urutan lain." : "Belum tepat. Pikirkan: apa yang dilakukan lebih dulu?");
                 }
@@ -587,6 +601,7 @@ public class JelajahActivity extends Activity {
             Store.addXp(this, 10);
         }
         ed.apply();
+        GameSound.play(this, ok ? "rescue" : "wrong");
         LinearLayout k = withPortrait(q.npc, ok ? "Berhasil! Satu teman terselamatkan 💜" : "Belum berhasil, dan itu bagian dari belajar");
         if (ok) {
             ImageView fr = new ImageView(this);
@@ -615,6 +630,31 @@ public class JelajahActivity extends Activity {
 
     private TextView center(TextView t) { t.setGravity(Gravity.CENTER); return t; }
 
+    /** Monster di jalan kota: kalahkan dengan merangkai kalimat bertumbuh / rantai pemutus. */
+    void monster(int kind) {
+        if (overlay != null) return;
+        GameSound.play(this, "monster");
+        GameData.Puzzle[] pool = kind == 1 ? GameData.VORTEX : GameData.GOLEM;
+        GameData.Puzzle pz = pool[rnd.nextInt(pool.length)];
+        String role = kind == 1 ? "vortex" : "golem";
+        JelajahBank.Q q = new JelajahBank.Q('R', place, role, pz.title, pz.prompt, pz.answer, pz.decoys, new String[0], "", pz.lesson);
+        arrange(q, pz.answer, pz.decoys, kind == 1 ? "Putuskan lingkarannya! Susun langkah pemutusnya:" : "Kalahkan dengan kalimat bertumbuh! Rangkai kata-katanya:", ok -> {
+            Store.mindsetAnswer(this, ok);
+            Store.inc(this, ok ? "gMonster" : "gMistake");
+            GameSound.play(this, ok ? "rescue" : "hit");
+            LinearLayout k = withPortrait(role, ok ? (kind == 1 ? "Lingkaran terputus!" : "Monster runtuh!") : "Monster masih bertahan");
+            k.addView(Ui.text(this, ok ? String.join(" ", pz.answer) : "Jawaban yang menumbangkannya:\n" + String.join(kind == 1 ? " \u2192 " : " ", pz.answer), 15, INK, true));
+            TextView les = Ui.text(this, "💡 " + pz.lesson, 13.5f, Color.parseColor("#4C1D95"), true);
+            les.setBackground(card(LAV, LAV));
+            les.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            k.addView(les, Ui.fullW(this, 10));
+            Button b = Ui.button(this, ok ? "Lanjut menjelajah" : "Coba lagi nanti", true);
+            b.setOnClickListener(v -> { closeOverlay(); if (scene != null) scene.monsterDone(kind, ok); });
+            k.addView(b);
+            show(k);
+        });
+    }
+
     private void portal() {
         if (!allDone()) {
             int left = 0; for (JelajahBank.Q q : tasks) if (!done.contains(q.id)) left++;
@@ -635,6 +675,7 @@ public class JelajahActivity extends Activity {
             String a = e.getText().toString().trim();
             if (JelajahBank.score(a) < 1 || a.split("\\s+").length < 5) { e.setError("Tulis minimal satu kalimat lengkap"); return; }
             Store.inc(this, "jPlace");
+            GameSound.play(this, "win");
             Store.addXp(this, 30);
             Store.log(this, "Jelajah " + PLACES[place == 'R' ? 0 : place == 'S' ? 1 : 2][1] + " selesai: " + okCount + "/" + tasks.size() + " berhasil");
             LinearLayout r = panel();
@@ -669,7 +710,12 @@ public class JelajahActivity extends Activity {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), tx = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF d = new RectF(), talkR = new RectF();
         private float px = 0.5f, vx, worldW, time;     // px dalam satuan "layar" (0..worldW)
-        private boolean left, right, facingLeft;
+        private float py, vy, invuln;                  // tinggi lompatan (satuan tinggi layar)
+        private boolean left, right, facingLeft, jumpQ;
+        private final List<float[]> stars = new ArrayList<>();   // x, tinggi, hidup
+        private final float[][] mons;                             // {jenis, x, asal, hidup, fase}
+        private int starCount;
+        private final Bitmap golemB, vortexB, starG;
         private long last;
         private String near;
         private final int[] zone = new int[10];
@@ -683,6 +729,9 @@ public class JelajahActivity extends Activity {
             Matrix m = new Matrix(); m.preScale(-1, 1);
             bgFlip = Bitmap.createBitmap(bg, 0, 0, bg.getWidth(), bg.getHeight(), m, false);
             star = BitmapFactory.decodeResource(getResources(), R.drawable.j_star, o);
+            golemB = BitmapFactory.decodeResource(getResources(), R.drawable.g_golem, o);
+            vortexB = BitmapFactory.decodeResource(getResources(), R.drawable.g_vortex, o);
+            starG = BitmapFactory.decodeResource(getResources(), R.drawable.g_star, o);
             bang = BitmapFactory.decodeResource(getResources(), R.drawable.j_bang, o);
             dots = BitmapFactory.decodeResource(getResources(), R.drawable.j_dots, o);
             bstar = BitmapFactory.decodeResource(getResources(), R.drawable.j_bstar, o);
@@ -707,6 +756,12 @@ public class JelajahActivity extends Activity {
             float px0 = 0.75f;
             int k = 0;
             while (px0 < worldW) { props.add(new Object[]{px0, BitmapFactory.decodeResource(getResources(), pr[k % pr.length], o)}); px0 += 0.9f + (k % 3) * 0.2f; k++; }
+            // bintang melayang (perlu melompat) & monster di sela tokoh
+            java.util.Random r = new java.util.Random();
+            for (float sx = 0.85f; sx < worldW - 0.3f; sx += 0.22f + r.nextFloat() * 0.12f)
+                stars.add(new float[]{sx, 0.12f + r.nextFloat() * 0.16f, 1});
+            float gx = 1.0f + gap * Math.max(1, roles.size() / 3) + gap / 2, vxp = 1.0f + gap * Math.max(2, (roles.size() * 2) / 3) + gap / 2;
+            mons = new float[][]{{0, gx, gx, 1, 1}, {1, vxp, vxp, 1, 0}};
             tx.setTypeface(Typeface.DEFAULT_BOLD);
         }
 
@@ -721,6 +776,24 @@ public class JelajahActivity extends Activity {
                 vx += (target - vx) * Math.min(1, dt * 10);
                 px = Math.max(0.15f, Math.min(worldW, px + vx * dt));
                 if (left && !right) facingLeft = true; else if (right && !left) facingLeft = false;
+                if (jumpQ && py <= 0.001f) { vy = 1.25f; GameSound.play(a, "jump"); }
+                jumpQ = false;
+                vy -= 3.2f * dt; py += vy * dt;
+                if (py < 0) { py = 0; vy = 0; }
+                if (invuln > 0) invuln -= dt;
+                for (float[] st : stars) if (st[2] > 0 && Math.abs(st[0] - px) < 0.035f && Math.abs(st[1] - (py + 0.18f)) < 0.11f) {
+                    st[2] = 0; starCount++; GameSound.play(a, "star");
+                }
+                for (float[] m : mons) {
+                    if (m[3] <= 0) continue;
+                    m[4] += dt;
+                    if (m[0] == 0) m[1] = m[2] + (float) Math.sin(m[4] * 0.8f) * 0.14f;
+                    else m[1] = m[2] + (float) Math.sin(m[4] * 0.6f) * 0.08f;
+                    float mh = m[0] == 0 ? 0.26f : 0.22f + (float) Math.sin(m[4] * 2) * 0.03f;   // tinggi badan / ketinggian melayang
+                    boolean hitX = Math.abs(m[1] - px) < 0.06f;
+                    boolean hitY = m[0] == 0 ? py < mh * 0.8f : Math.abs((py + 0.18f) - mh) < 0.14f;
+                    if (hitX && hitY && invuln <= 0) { paused = true; left = right = false; java.util.Arrays.fill(zone, 0); a.monster((int) m[0]); break; }
+                }
             }
             float cam = Math.max(0, Math.min(px * W - W * 0.4f, worldW * W + W * 0.1f - W));
             // latar: bergantian normal / cermin agar menyambung
@@ -762,13 +835,30 @@ public class JelajahActivity extends Activity {
                 c.drawText(NAME.getOrDefault(role, ""), x, ground + H * 0.045f, tx);
                 tx.clearShadowLayer();
             }
+            // bintang & monster
+            for (float[] st : stars) if (st[2] > 0) drawCenter(c, starG, st[0] * W - cam, ground - st[1] * H + (float) Math.sin(time * 3 + st[0] * 9) * H * 0.01f, H * 0.065f);
+            for (float[] m : mons) {
+                if (m[3] <= 0) continue;
+                float mx = m[1] * W - cam;
+                if (m[0] == 0) drawBottom(c, golemB, mx, ground, H * 0.30f, Math.sin(m[4] * 0.8f + Math.PI / 2) < 0);
+                else {
+                    float vyy = ground - (0.22f + (float) Math.sin(m[4] * 2) * 0.03f) * H;
+                    c.save(); c.rotate((time * 120) % 360, mx, vyy);
+                    drawCenter(c, vortexB, mx, vyy, H * 0.24f);
+                    c.restore();
+                }
+                tx.setColor(Color.WHITE); tx.setTextSize(H * 0.028f); tx.setTextAlign(Paint.Align.CENTER); tx.setShadowLayer(4, 0, 1, Color.BLACK);
+                c.drawText(m[0] == 0 ? "Monster Pikiran Tetap" : "Lingkaran Setan", mx, ground + H * 0.045f, tx);
+                tx.clearShadowLayer();
+            }
             // Star Spirit pendamping
             float sx = px * W - cam + (facingLeft ? W * 0.07f : -W * 0.07f);
             float sy = ground - H * 0.42f + (float) Math.sin(time * 3) * H * 0.02f;
             drawCenter(c, star, sx, sy, H * 0.15f);
             // pemain
             int f = Math.abs(vx) > 0.03f ? 1 + ((int) (time * 8)) % 2 : 0;
-            drawBottom(c, frames[f], px * W - cam, ground, H * 0.36f, facingLeft);
+            boolean blink = invuln > 0 && ((int) (time * 10)) % 2 == 0;
+            if (!blink) drawBottom(c, frames[py > 0.01f ? 2 : f], px * W - cam, ground - py * H, H * 0.36f, facingLeft);
 
             drawHud(c, W, H);
             if (!paused) postInvalidateOnAnimation();
@@ -787,17 +877,28 @@ public class JelajahActivity extends Activity {
             c.drawBitmap(b, null, d, p);
         }
 
-        private float bL, bR, bY, rad;
+        private float bL, bR, bY, rad, bJ;
+
+        void monsterDone(int kind, boolean ok) {
+            for (float[] m : mons) if ((int) m[0] == kind && m[3] > 0) {
+                if (ok) m[3] = 0;
+                else { px = Math.max(0.15f, px + (m[1] > px ? -0.12f : 0.12f)); invuln = 1.5f; }
+            }
+            paused = false; last = 0; invalidate();
+        }
 
         private void drawHud(Canvas c, int W, int H) {
             rad = H * 0.08f; bY = H - rad * 1.35f; bL = rad * 1.5f; bR = rad * 4f;
             btn(c, bL, bY, left, "◀"); btn(c, bR, bY, right, "▶");
-            // tombol bicara
+            bJ = W - rad * 1.5f;
+            btn(c, bJ, bY, false, "▲");
+            // tombol bicara (di atas tombol lompat)
             if (near != null) {
                 String s = "Bicara dengan " + NAME.getOrDefault(near, "");
                 tx.setTextSize(H * 0.04f);
                 float w = tx.measureText(s) + H * 0.08f;
-                talkR.set(W - w - H * 0.04f, bY - H * 0.06f, W - H * 0.04f, bY + H * 0.06f);
+                float ty = bY - rad * 2.3f;
+                talkR.set(W - w - H * 0.04f, ty - H * 0.06f, W - H * 0.04f, ty + H * 0.06f);
                 p.setColor(Color.parseColor("#7C3AED"));
                 c.drawRoundRect(talkR, H * 0.06f, H * 0.06f, p);
                 tx.setColor(Color.WHITE); tx.setTextAlign(Paint.Align.CENTER);
@@ -809,6 +910,11 @@ public class JelajahActivity extends Activity {
             tx.setColor(Color.WHITE); tx.setTextSize(H * 0.036f); tx.setTextAlign(Paint.Align.LEFT);
             int done = a.done.size(), all = a.tasks.size();
             c.drawText("✕  " + done + "/" + all + " tantangan", H * 0.06f, H * 0.088f, tx);
+            p.setColor(Color.argb(170, 30, 27, 75));
+            c.drawRoundRect(W - H * 0.30f, H * 0.03f, W - H * 0.03f, H * 0.12f, H * 0.045f, H * 0.045f, p);
+            drawCenter(c, starG, W - H * 0.24f, H * 0.075f, H * 0.065f);
+            tx.setColor(Color.WHITE);
+            c.drawText("" + starCount, W - H * 0.19f, H * 0.088f, tx);
         }
 
         private void btn(Canvas c, float x, float y, boolean on, String s) {
@@ -824,10 +930,11 @@ public class JelajahActivity extends Activity {
                 float x = e.getX(idx), y = e.getY(idx);
                 if (!talkR.isEmpty() && talkR.contains(x, y) && near != null) { left = right = false; java.util.Arrays.fill(zone, 0); a.talk(near); return true; }
                 if (x < getHeight() * 0.5f && y < getHeight() * 0.15f) { a.confirmLeave(); return true; }
+                if (y > getHeight() * 0.6f && x > getWidth() * 0.6f && Math.hypot(x - bJ, y - bY) < rad * 1.6f) { jumpQ = true; return true; }
                 int id = e.getPointerId(idx);
                 if (id < zone.length) zone[id] = z(x, y);
             } else if (act == MotionEvent.ACTION_MOVE) {
-                for (int i = 0; i < e.getPointerCount(); i++) { int id = e.getPointerId(i); if (id < zone.length) zone[id] = z(e.getX(i), e.getY(i)); }
+                for (int i = 0; i < e.getPointerCount(); i++) { int id = e.getPointerId(i); if (id < zone.length && zone[id] != 0) zone[id] = z(e.getX(i), e.getY(i)); }
             } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_POINTER_UP || act == MotionEvent.ACTION_CANCEL) {
                 int id = e.getPointerId(idx);
                 if (id < zone.length) zone[id] = 0;
@@ -838,6 +945,7 @@ public class JelajahActivity extends Activity {
             if (!paused) invalidate();
             return true;
         }
+
 
         private int z(float x, float y) {
             if (y < getHeight() * 0.6f) return 0;
