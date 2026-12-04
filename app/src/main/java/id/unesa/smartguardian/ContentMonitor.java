@@ -80,10 +80,23 @@ public final class ContentMonitor {
         return u;
     }
 
-    public static final int STRICT_SITE = 5;
+    public static final int STRICT_SITE = 5, WEB_MEDIA = 6;
+
+    /**
+     * Versi web X/Telegram dan situs "penonton/pengunduh" media X. Di browser, video dewasa tidak bisa
+     * dibedakan dari teksnya, jadi saat Kunci media aktif situs-situs ini diblokir (aplikasi X tetap
+     * bisa dipakai karena di sana video layar penuh dikunci satu per satu).
+     */
+    private static final String[] WEB_MEDIA_HOSTS = {"x.com", "twitter.com", "t.co", "pic.twitter.com", "video.twimg.com", "pbs.twimg.com",
+            "web.telegram.org", "t.me", "telegram.me", "nitter.net", "nitter.poast.org", "nitter.privacydev.net", "xcancel.com",
+            "sotwe.com", "twstalker.com", "twitervid.com", "twittervid.com", "ssstwitter.com", "twdown.net", "savetwitter.net",
+            "twittervideodownloader.com", "twsaver.com", "x-downloader.com", "snaptwitter.com", "twitsave.com", "tweeload.com",
+            "redgifs.com", "imgchest.com"};
 
     /** Penilaian alamat situs: ADULT, STRICT_SITE (bila mode ketat), atau NEUTRAL. */
-    public static int urlVerdict(String url, boolean strict) {
+    public static int urlVerdict(String url, boolean strict) { return urlVerdict(url, strict, false); }
+
+    public static int urlVerdict(String url, boolean strict, boolean mediaLock) {
         if (url == null || url.trim().isEmpty()) return NEUTRAL;
         String h = host(url);
         String full = url.toLowerCase(Locale.ROOT);
@@ -93,6 +106,8 @@ public final class ContentMonitor {
         String leet = normalize(full.replace('+', ' ').replace('=', ' ').replace('&', ' ').replace('?', ' '), true);
         for (String w : ADULT_W) if (norm.contains(" " + w + " ") || leet.contains(" " + w + " ")) return ADULT;
         if (strict) for (String d : STRICT_DOMAINS) if (h.equals(d) || h.endsWith("." + d) || h.startsWith(d)) return STRICT_SITE;
+        if (mediaLock) for (String d : WEB_MEDIA_HOSTS) if (h.equals(d) || h.endsWith("." + d) || h.startsWith(d + "/")) return WEB_MEDIA;
+        if (mediaLock && (h.contains("nitter") || h.contains("twitter") && (h.contains("video") || h.contains("download") || h.contains("save")))) return WEB_MEDIA;
         return NEUTRAL;
     }
 

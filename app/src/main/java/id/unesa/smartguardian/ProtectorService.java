@@ -150,7 +150,17 @@ public class ProtectorService extends AccessibilityService {
         // Browser: periksa alamat situs (situs dewasa, atau X/Telegram/Reddit versi web saat mode ketat)
         if (ContentMonitor.isBrowser(pkg)) {
             String url = readUrl();
-            int uv = ContentMonitor.urlVerdict(url, Store.strictOn(this));
+            int uv = ContentMonitor.urlVerdict(url, Store.strictOn(this), Store.filterOn(this) && Store.mediaLock(this));
+            if (uv == ContentMonitor.WEB_MEDIA && now > strictOkUntil) {
+                ContentMonitor.Verdict wv = new ContentMonitor.Verdict();
+                wv.kind = ContentMonitor.ADULT;
+                wv.reason = ContentMonitor.host(url) + " di browser dikunci. Video di versi web tidak bisa disaring, jadi pakai aplikasinya saja";
+                Store.inc(this, "media");
+                Store.log(this, "Versi web media dikunci: " + ContentMonitor.host(url));
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                showContentBlock(wv, pkg);
+                return;
+            }
             if (uv == ContentMonitor.STRICT_SITE && now > strictOkUntil) {
                 Store.inc(this, "strict");
                 Store.log(this, "Mode ketat: " + ContentMonitor.host(url) + " di browser diblokir");

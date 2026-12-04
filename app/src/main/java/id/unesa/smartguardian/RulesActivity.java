@@ -177,7 +177,7 @@ public class RulesActivity extends Activity {
         f3.setOnCheckedChangeListener((x, v) -> { Store.setStrictOn(this, v); Store.log(this, "Mode ketat: " + (v ? "aktif" : "mati")); });
         fc.addView(f3);
         Switch f4 = new Switch(this);
-        f4.setText("Kunci video & foto layar penuh di X/Twitter, Telegram, Reddit (disarankan)");
+        f4.setText("Kunci video & foto layar penuh di X/Twitter, Telegram, Reddit, serta X/Telegram versi web dan situs pengunduh videonya (disarankan)");
         f4.setTextColor(Ui.NAVY);
         f4.setPadding(0, Ui.dp(this, 10), 0, 0);
         f4.setChecked(Store.mediaLock(this));
