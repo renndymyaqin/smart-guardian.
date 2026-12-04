@@ -198,6 +198,9 @@ public class JournalActivity extends Activity {
         else {
             state.plan = r.plan;
             state.need = r.need;
+            state.act = r.act;
+            state.raw = r.raw;
+            state.moodOnly = state.moodOnly && r.moodOnly;
             if (!r.echo.isEmpty()) state.echo = r.echo;
         }
         final TemanCerita.Reading cur = state;

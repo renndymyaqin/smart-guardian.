@@ -44,6 +44,9 @@ public final class TemanCerita {
         public String echo = "";        // potongan kalimat pengguna untuk dicerminkan
         public boolean plan;            // pengguna menyebut rencana/langkah
         public String need = "";        // DENGAR / TENANG / SOLUSI — apa yang diminta pengguna
+        public boolean moodOnly;        // kondisi hanya dari pilihan perasaan, tulisannya tidak bermuatan emosi
+        public String raw = "";         // tulisan terakhir pengguna
+        public String act = "";         // tanggapan untuk kegiatan yang disebut (tidur, makan, teman, …)
         public Map<Cond, Integer> scores = new LinkedHashMap<>();
     }
 
@@ -94,6 +97,18 @@ public final class TemanCerita {
     private static final String[] PLAN = {"besok", "mau coba", "akan coba", "aku akan", "rencana", "nanti aku", "mau mulai", "ingin mencoba", "mau belajar"};
     private static final String[] NEG = {"tidak", "bukan", "belum", "jangan"};
 
+    /** Kegiatan yang sering muncul sebagai jawaban singkat → tanggapan yang nyambung. */
+    private static final String[][] ACTS = {
+            {"Istirahat yang cukup memang bikin hati dan pikiran lebih ringan.", "tidur", "istirahat", "rebahan", "bobo"},
+            {"Makan dengan tenang juga bentuk merawat diri.", "makan", "jajan", "sarapan"},
+            {"Bergerak memang ampuh membuat pikiran segar.", "olahraga", "jalan", "lari", "main bola", "sepeda", "renang"},
+            {"Teman yang tepat bisa membuat hari jauh lebih baik.", "teman", "sahabat", "temen"},
+            {"Keluarga sering jadi tempat pulang yang paling hangat.", "keluarga", "ibu", "ayah", "mama", "papa", "adik", "kakak"},
+            {"Usahamu itu ada artinya, sekecil apa pun.", "belajar", "tugas", "kerja", "latihan", "berusaha"},
+            {"Hiburan secukupnya memang perlu untuk mengisi ulang energi.", "game", "main", "nonton", "musik", "lagu", "film", "youtube"},
+            {"Ibadah memang bisa menenangkan hati.", "doa", "salat", "sholat", "shalat", "ngaji", "ibadah", "dzikir"}
+    };
+
     private static final String[][] NEEDS = {
             {"DENGAR", "didengar", "dengerin", "dengarkan", "cerita aja", "curhat", "cuma ingin", "cuma mau"},
             {"TENANG", "tenang", "napas", "nafas", "rileks", "lebih baik"},
@@ -143,8 +158,9 @@ public final class TemanCerita {
         for (String k : KRISIS) if (t.contains(k)) { r.cond = Cond.KRISIS; r.intensity = 2; r.echo = echo(raw, k); return r; }
         for (String k : KEKERASAN) if (count(t, k) > 0) { r.cond = Cond.KEKERASAN; r.intensity = 2; r.echo = echo(raw, k); topic(r, t); return r; }
 
+        r.raw = raw.trim();
         String hit = "";
-        int best = 0;
+        int best = 0, textSignal = 0;
         for (Object[] row : LEX) {
             Cond c = (Cond) row[0];
             int s = 0;
@@ -153,12 +169,16 @@ public final class TemanCerita {
                 if (n > 0 && hit.isEmpty()) hit = w;
                 s += n * (w.contains(" ") ? 3 : 2);
             }
+            textSignal = Math.max(textSignal, s);
             s += moodBoost(mood, c);
             r.scores.put(c, s);
             if (s > best) { best = s; r.cond = c; }
         }
         // sapaan "tidak apa-apa" / "baik-baik saja" tanpa kata emosi lain → netral
         if (best <= 1) r.cond = Cond.NETRAL;
+        // tulisan tanpa muatan emosi: kondisi hanya berasal dari pilihan perasaan → jangan menyimpulkan berlebihan
+        r.moodOnly = textSignal == 0 && r.cond != Cond.NETRAL;
+        for (String[] ac : ACTS) for (int i = 1; i < ac.length; i++) if (t.contains(" " + ac[i])) { r.act = ac[0]; break; }
         // emosi berat mengalahkan "senang" bila skornya mirip (mis. "senang tapi capek banget")
         if (r.cond == Cond.SENANG) {
             for (Map.Entry<Cond, Integer> e : r.scores.entrySet())
@@ -264,7 +284,15 @@ public final class TemanCerita {
                 return sb.toString();
             default:
         }
-        if (turn == 0) {
+        if (turn == 0 && r.moodOnly) {
+            sb.append(n.isEmpty() ? "" : n + ", ").append("kamu memilih perasaan ").append(r.cond.label.toLowerCase(Locale.ROOT)).append(" hari ini. ");
+            if (r.raw.split("\\s+").length <= 8) sb.append("Kamu menulis \u201C").append(r.raw).append("\u201D. ");
+            sb.append(r.cond == Cond.SENANG ? "Apa yang membuat harimu terasa baik?" : "Boleh ceritakan sedikit, apa yang membuatmu merasa begitu?");
+        } else if (turn == 0 && r.cond == Cond.NETRAL && r.raw.split("\\s+").length <= 8) {
+            sb.append(n.isEmpty() ? "" : n + ", ").append("\u201C").append(r.raw).append("\u201D. ")
+                    .append(pick("Singkat, tapi terasa ada sesuatu di baliknya. ", "Kalimat yang dalam. "))
+                    .append(pick("Apa yang sedang kamu pikirkan waktu menulisnya?", "Boleh ceritakan maksudnya buatmu hari ini?"));
+        } else if (turn == 0) {
             sb.append(validate(r, n, tp, echo));
             sb.append("\n\n").append(firstQuestion(r));
         } else if (turn == 1) {
@@ -273,6 +301,15 @@ public final class TemanCerita {
                         "Tentu. Kamu tidak perlu solusi sekarang. Ceritakan saja, aku membaca semuanya."));
             } else if (r.need.equals("TENANG")) {
                 sb.append("Yuk pelan-pelan. Tarik napas lewat hidung 4 hitungan, tahan sebentar, lalu hembuskan 6 hitungan. Ulangi 3 kali. Tombol di bawah bisa menemanimu bernapas satu menit.");
+            } else if (!r.act.isEmpty() && r.raw.split("\\s+").length <= 6) {
+                // jawaban singkat berupa kegiatan → tanggapi kegiatannya, bukan kalimat umum
+                sb.append(r.act);
+                sb.append("\n\n").append(r.cond.heavy() ? smallStep(r)
+                        : pick("Apa yang ingin kamu lakukan lagi besok supaya harimu tetap terasa baik?", "Ada hal lain yang ingin kamu ceritakan?"));
+            } else if (r.cond == Cond.NETRAL || r.moodOnly) {
+                sb.append(pick("Terima kasih sudah cerita. ", "Aku menyimak. "))
+                        .append(r.act.isEmpty() ? "" : r.act + " ")
+                        .append("\n\n").append(pick("Bagaimana perasaanmu setelah menuliskannya?", "Ada hal lain yang sedang mengganggu atau menyenangkan hatimu?"));
             } else {
                 sb.append(reflect(r, tp));
                 sb.append("\n\n").append(smallStep(r));
@@ -362,6 +399,7 @@ public final class TemanCerita {
     public static String[] quickReplies(Reading r, int turn) {
         if (r.cond.safety()) return new String[0];
         if (turn >= 2) return new String[]{"Sudah, terima kasih", "Aku mau cerita lagi"};
+        if (r.moodOnly || r.cond == Cond.NETRAL) return turn == 0 ? new String[]{"Aku lanjut cerita", "Sudah cukup"} : new String[]{"Lega", "Biasa saja", "Masih kepikiran"};
         switch (r.cond) {
             case SEDIH: return turn == 0 ? new String[]{"Aku cuma ingin didengar", "Aku ingin lebih tenang", "Bantu aku cari jalan"} : new String[]{"Aku coba napas dulu", "Masih berat"};
             case CEMAS: return turn == 0 ? new String[]{"Takut gagal", "Takut mengecewakan orang", "Pikiranku penuh"} : new String[]{"Aku coba latihannya", "Masih cemas"};
