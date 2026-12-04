@@ -69,6 +69,7 @@
         <activity android:name=".RulesActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".MeditationActivity" android:exported="false" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".ChallengeActivity" android:exported="false" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".BehaviorActivity" android:exported="false" />
         <activity android:name=".JelajahActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.Light.NoActionBar.Fullscreen" />
         <activity android:name=".GameActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
         <activity android:name=".MonsterActivity" android:exported="false" />

@@ -294,7 +294,7 @@ public class OnboardingActivity extends Activity {
         LinearLayout c = page("Langkah 1 dari 5 · Privasi", "Kamu yang memegang datamu", "Smart Guardian dirancang dengan prinsip privacy by design.");
         LinearLayout a = Ui.card(this);
         a.addView(Ui.text(this, "Yang kami catat", 16, Ui.NAVY, true));
-        for (String s : new String[]{"Aplikasi yang dibuka dan durasinya (untuk batas harian)", "Langsung memasang batas otomatis untuk aplikasi yang melewati ambang pemakaian 14 hari", "Jawaban refleksi dan jurnal, tersimpan di ponsel", "Jumlah jeda dan latihan napas"})
+        for (String s : new String[]{"Aplikasi yang dibuka dan durasinya (untuk batas harian)", "Langsung memasang batas otomatis untuk aplikasi yang melewati ambang pemakaian harian", "Jawaban refleksi dan jurnal, tersimpan di ponsel", "Jumlah jeda dan latihan napas"})
             a.addView(Ui.text(this, "✓  " + s, 14, Ui.OK, false));
         c.addView(a);
         LinearLayout n = Ui.card(this);
@@ -321,7 +321,7 @@ public class OnboardingActivity extends Activity {
     }
 
     private void monster() {
-        LinearLayout c = page("Kenali monstermu", "Ke mana waktumu pergi?", "Smart Guardian membaca pemakaian 14 hari terakhir di HP ini, lalu langsung memasang batas untuk aplikasi yang melewati ambang.");
+        LinearLayout c = page("Kenali monstermu", "Ke mana waktumu pergi?", "Smart Guardian membaca riwayat pemakaian yang tersimpan di HP ini (biasanya ± 7 hari), lalu langsung memasang batas untuk aplikasi yang melewati ambang.");
         Monster.build(this, c, this::next);
     }
 

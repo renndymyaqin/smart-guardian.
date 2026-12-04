@@ -165,6 +165,9 @@ public class GuardianActivity extends Activity {
             startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Bagikan laporan"));
         });
         c.addView(share);
+        Button meas = Ui.button(this, "Ukur perubahan perilaku (baseline vs sekarang)", false);
+        meas.setOnClickListener(v -> startActivity(new Intent(this, BehaviorActivity.class)));
+        c.addView(meas);
         if (Roles.PARENT.equals(Roles.current(this))) {
             Button rs = Ui.button(this, "Reset semua data & mulai dari awal", false);
             rs.setTextColor(Ui.WARN);

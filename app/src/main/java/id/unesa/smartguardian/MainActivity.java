@@ -117,6 +117,7 @@ public class MainActivity extends Activity {
         if (Roles.PARENT.equals(rl) || Roles.TEACHER.equals(rl)) { startActivity(new Intent(this, GuardianActivity.class)); finish(); return; }
         if (!Monster.done(this) && Usage.granted(this)) { startActivity(new Intent(this, MonsterActivity.class)); return; }
         if (Store.enabled(this) && Perms.all(this)) startForegroundService(new Intent(this, GuardService.class));
+        try { Behavior.snapshot(this); } catch (Exception ignored) {}
         // Pertama kali dibuka hari ini dan niat belum diisi → langsung ke tab Rencana
         if (!Planner.hasIntention(this) && !Store.shouldAskMorning(this) && !Store.p(this).getBoolean("asked" + Store.today(), false)
                 && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= 4) {
@@ -238,6 +239,7 @@ public class MainActivity extends Activity {
         list.addView(item(R.drawable.nav_calm, "Smartband & detak jantung", false, () -> SmartbandActivity.open(this)));
         list.addView(item(R.drawable.nav_quest, "Game: Petualangan Bertumbuh", false, () -> GameActivity.open(this)));
         list.addView(item(R.drawable.nav_quest, "Game: Jelajah Kota (studi kasus)", false, () -> JelajahActivity.open(this)));
+        list.addView(item(R.drawable.nav_insights, "Ukur perubahan perilaku", false, () -> startActivity(new Intent(this, BehaviorActivity.class))));
         list.addView(section("AKUN"));
         list.addView(item(R.drawable.nav_profile, "Masuk sebagai orang tua / guru", false, () -> { Roles.logout(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }));
         list.addView(item(R.drawable.nav_profile, Roles.pin(this, Roles.USER).isEmpty() ? "Kunci akunku dengan PIN" : "Hapus PIN akunku", false, this::userPin));

@@ -138,7 +138,7 @@ public class GuardService extends Service {
         lastTick = now;
 
         String d = Store.today();
-        if (!d.equals(day)) { posPending.clear(); day = d; used.clear(); emergencyUntil.clear(); lockCounted.clear(); contMs = 0; tierShown = 0; lastRefresh = 0; }
+        if (!d.equals(day)) { try { Behavior.snapshot(this); } catch (Exception ignored) {} posPending.clear(); day = d; used.clear(); emergencyUntil.clear(); lockCounted.clear(); contMs = 0; tierShown = 0; lastRefresh = 0; }
 
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         boolean interactive = pm == null || pm.isInteractive();

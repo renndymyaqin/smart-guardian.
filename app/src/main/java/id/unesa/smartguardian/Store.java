@@ -102,6 +102,7 @@ public final class Store {
     // ---------- pola pikir ----------
     public static void mindsetAnswer(Context c, boolean growth) {
         p(c).edit().putInt(growth ? "mGrowth" : "mFixed", p(c).getInt(growth ? "mGrowth" : "mFixed", 0) + 1).apply();
+        inc(c, growth ? "mG" : "mF");   // per hari, untuk alat ukur perubahan
     }
     public static int mGrowth(Context c) { return p(c).getInt("mGrowth", 0); }
     public static int mFixed(Context c) { return p(c).getInt("mFixed", 0); }

@@ -75,6 +75,31 @@ public final class Cards {
     /** Pertanyaan growth mindset (4 pilihan diacak). Tombol aksi baru aktif setelah dijawab. */
     public static void question(Context c, LinearLayout card, List<Button> acts) {
         card.addView(PlanUi.reminder(c));
+        // Pelanggaran berulang → ajak lawan Lingkaran Setan lewat game (intervensi yang menyenangkan, bukan hukuman)
+        int vio = Behavior.violationsToday(c);
+        if (vio >= Behavior.GAME_INVITE_AT) {
+            LinearLayout inv = Ui.column(c);
+            inv.setBackground(Ui.round(Color.parseColor("#1E1B4B"), Ui.dp(c, 16)));
+            int pp = Ui.dp(c, 12);
+            inv.setPadding(pp, pp, pp, pp);
+            inv.setLayoutParams(Ui.fullW(c, 10));
+            inv.addView(Ui.text(c, "🌀 LINGKARAN SETAN MENARIKMU " + vio + " KALI HARI INI", 11, Color.parseColor("#FDE68A"), true));
+            inv.addView(Ui.text(c, "Lawan balik! Selamatkan teman-temanmu di Jelajah Kota.", 14, Color.WHITE, true));
+            card.addView(inv);
+            Button g = Ui.button(c, "🎮 Mulai Misi Penyelamatan", true);
+            g.setOnClickListener(v -> {
+                Store.inc(c, "gInviteGo");
+                GuardService.dismissOverlay();
+                ProtectorService.dismissOverlay();
+                c.startActivity(new android.content.Intent(c, JelajahActivity.class).putExtra("rescue", vio)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
+            });
+            acts.add(0, g);
+            if (!Store.p(c).getBoolean("inv" + Store.today() + "_" + vio, false)) {
+                Store.p(c).edit().putBoolean("inv" + Store.today() + "_" + vio, true).apply();
+                Store.inc(c, "gInvite");
+            }
+        }
         String[] q = GrowthMindset.randomQuestion();
         LinearLayout box = Ui.column(c);
         box.setBackground(Ui.round(Ui.SOFT, Ui.dp(c, 18)));

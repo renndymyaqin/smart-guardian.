@@ -93,6 +93,11 @@ public class JelajahActivity extends Activity {
         setContentView(root);
         girl = Store.p(this).getBoolean("gGirl", false);
         map();
+        int rescue = getIntent().getIntExtra("rescue", 0);
+        if (rescue > 0) {
+            dialog("mentor", "Misi Penyelamatan!", "Hari ini Lingkaran Setan sudah " + rescue + " kali menarikmu kembali ke layar. Itu bukan berarti kamu lemah: kebiasaan memang kuat.\n\n"
+                    + "Sekarang giliranmu melawan. Pilih satu tempat dan selamatkan teman-temanmu. Setiap kasus yang kamu pecahkan melatih otot kendali dirimu.", "Siap!", this::closeOverlay);
+        }
     }
 
     @Override public void onBackPressed() {

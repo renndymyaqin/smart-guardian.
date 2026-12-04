@@ -28,7 +28,7 @@ import java.util.Set;
  * menyalakan fitur blokir sendiri. Batas tetap bisa ditinjau di Aturan (dengan PIN pendamping bila ada).
  *
  * Aturan eksplisit:
- *  - baseline = data harian 14 hari terakhir per aplikasi (hari tanpa pemakaian dihitung 0)
+ *  - baseline = data harian hingga 14 hari terakhir per aplikasi; hanya hari yang punya catatan (Android biasanya menyimpan ± 7 hari)
  *  - "monster" = aplikasi refleks (medsos/video/game/belanja) dengan median ≥ 30 menit/hari,
  *                atau aplikasi apa pun (kecuali belajar/kerja) dengan median ≥ 60 menit/hari
  *  - batas awal = 75% median (dibulatkan ke 5 menit), minimal 15 menit, maksimal 120 menit
@@ -49,9 +49,13 @@ public final class Monster {
 
     public static boolean done(Context c) { return Store.p(c).getBoolean("monsterDone", false); }
 
+    /** Hari yang benar-benar punya data (Android umumnya hanya menyimpan data harian ± 7 hari). */
+    static boolean[] dataDay = new boolean[DAYS];
+
     /** Pemakaian harian (menit) per aplikasi selama 14 hari terakhir, tanpa hari ini. */
     static Map<String, int[]> history(Context c) {
         Map<String, int[]> out = new HashMap<>();
+        dataDay = new boolean[DAYS];
         if (!Usage.granted(c)) return out;
         UsageStatsManager usm = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
         for (int d = 1; d <= DAYS; d++) {
@@ -66,6 +70,9 @@ public final class Monster {
                 if (u.getFirstTimeStamp() < s - 3_600_000L || u.getFirstTimeStamp() >= e) continue;
                 day.put(u.getPackageName(), day.getOrDefault(u.getPackageName(), 0L) + u.getTotalTimeInForeground());
             }
+            long dayTotal = 0;
+            for (long v : day.values()) dayTotal += v;
+            if (dayTotal > 60_000L) dataDay[d - 1] = true;
             for (Map.Entry<String, Long> x : day.entrySet()) {
                 int[] arr = out.get(x.getKey());
                 if (arr == null) out.put(x.getKey(), arr = new int[DAYS]);
@@ -75,8 +82,13 @@ public final class Monster {
         return out;
     }
 
+    /** Persentil hanya dari hari yang punya data, agar hari tanpa catatan tidak dihitung 0 menit. */
     static int pct(int[] v, double p) {
-        int[] a = v.clone();
+        int n = 0;
+        for (int i = 0; i < v.length; i++) if (dataDay[i]) n++;
+        int[] a = new int[Math.max(1, n)];
+        int j = 0;
+        for (int i = 0; i < v.length; i++) if (dataDay[i]) a[j++] = v[i];
         java.util.Arrays.sort(a);
         return a[(int) Math.round((a.length - 1) * p)];
     }
@@ -85,7 +97,8 @@ public final class Monster {
         List<Hit> hits = new ArrayList<>();
         Set<String> launch = Usage.launchers(c);
         String me = c.getPackageName();
-        for (Map.Entry<String, int[]> e : history(c).entrySet()) {
+        lastHistory = history(c);
+        for (Map.Entry<String, int[]> e : lastHistory.entrySet()) {
             String pkg = e.getKey();
             if (pkg.equals(me) || !launch.contains(pkg) || pkg.contains("launcher") || pkg.contains("settings") || pkg.contains("dialer")
                     || pkg.contains("phone") || pkg.contains("contacts") || pkg.contains("camera") || pkg.contains("clock")) continue;
@@ -105,11 +118,26 @@ public final class Monster {
         return hits.size() > 6 ? hits.subList(0, 6) : hits;
     }
 
+    static Map<String, int[]> lastHistory = new HashMap<>();
+
     /** Memasang batas & menyalakan penjaga tanpa menunggu persetujuan per aplikasi. */
     public static void apply(Context c, List<Hit> hits) {
         Map<String, Integer> lim = new LinkedHashMap<>(Store.limits(c));
         for (Hit h : hits) if (!lim.containsKey(h.pkg)) lim.put(h.pkg, h.limit);
         Store.setLimits(c, lim);
+        // Baseline (fase A) untuk alat ukur: median menit harian semua aplikasi berbatas, dari hari yang punya data
+        if (!Store.p(c).contains("baseMin") && !lim.isEmpty()) {
+            List<Integer> tot = new ArrayList<>();
+            int nd = 0;
+            for (int i = 0; i < DAYS; i++) {
+                if (!dataDay[i]) continue;
+                nd++;
+                int t = 0;
+                for (String pkg : lim.keySet()) { int[] a = lastHistory.get(pkg); if (a != null) t += a[i]; }
+                tot.add(t);
+            }
+            if (nd > 0) Store.p(c).edit().putInt("baseMin", Behavior.median(tot)).putInt("baseDays", nd).putString("bStart", Store.today()).apply();
+        }
         Store.p(c).edit().putBoolean("monsterDone", true).apply();
         if (!hits.isEmpty()) {
             Store.setEnabled(c, true);
@@ -142,7 +170,7 @@ public final class Monster {
         apply(a, hits);
 
         if (hits.isEmpty()) {
-            c.addView(Ui.hero(a, "Belum ada monster", "Dalam 14 hari terakhir tidak ada aplikasi yang melewati ambang. Smart Guardian akan tetap berjaga.", R.drawable.il_trophy, true));
+            c.addView(Ui.hero(a, "Belum ada monster", "Dari riwayat yang tersimpan di HP ini, tidak ada aplikasi yang melewati ambang. Smart Guardian akan tetap berjaga.", R.drawable.il_trophy, true));
             Button go = Ui.button(a, "Lanjut", true);
             go.setOnClickListener(v -> next.run());
             c.addView(go);
@@ -169,7 +197,8 @@ public final class Monster {
         dark.setAlpha(0f); dark.setScaleX(0.95f); dark.setScaleY(0.95f);
         dark.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(500).start();
 
-        c.addView(Ui.label(a, "YANG KAMI TEMUKAN (MEDIAN 14 HARI)"));
+        int nd = 0; for (boolean b : dataDay) if (b) nd++;
+        c.addView(Ui.label(a, "YANG KAMI TEMUKAN (MEDIAN " + nd + " HARI TERCATAT)"));
         int i = 0;
         for (Hit h : hits) {
             LinearLayout k = Ui.card(a);
