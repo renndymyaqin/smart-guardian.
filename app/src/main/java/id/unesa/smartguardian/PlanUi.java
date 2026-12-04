@@ -57,6 +57,9 @@ public final class PlanUi {
             k.addView(Ui.text(a, in.optString("goal"), 19, Color.WHITE, true));
             if (in.optString("why").length() > 0) k.addView(Ui.text(a, "Karena " + in.optString("why"), 14, Color.parseColor("#DBEAFE"), false));
             if (in.optString("energy").length() > 0) k.addView(Ui.text(a, "Energi pagi: " + in.optString("energy"), 12.5f, Color.parseColor("#BAE6FD"), true));
+            Button st = Ui.button(a, "Rekomendasi cara memulai ›", false);
+            st.setOnClickListener(v -> StartActivity.open(a, in.optString("goal")));
+            k.addView(st);
             TextView ed = Ui.text(a, "Ubah niat", 13, Color.WHITE, true);
             ed.setPadding(0, Ui.dp(a, 8), 0, 0);
             ed.setOnClickListener(v -> { Store.p(a).edit().remove("plan" + Store.today()).apply(); refresh.run(); });
@@ -246,6 +249,13 @@ public final class PlanUi {
     }
 
     /** Kotak pengingat tugas untuk kartu blokir. */
+    private static TextView startPill(android.content.Context c) {
+        TextView p = Ui.text(c, "Mulai ›", 12, Color.WHITE, true);
+        p.setBackground(Ui.round(Ui.BLUE, Ui.dp(c, 12)));
+        p.setPadding(Ui.dp(c, 10), Ui.dp(c, 5), Ui.dp(c, 10), Ui.dp(c, 5));
+        return p;
+    }
+
     public static View reminder(android.content.Context c) {
         List<JSONObject> open = Planner.list(c, true);
         JSONObject in = Planner.intention(c);
@@ -254,13 +264,33 @@ public final class PlanUi {
         int p = Ui.dp(c, 12);
         box.setPadding(p, p, p, p);
         box.setLayoutParams(Ui.fullW(c, 10));
-        box.addView(Ui.text(c, "INGAT TUGASMU", 11, Ui.WARN, true));
-        if (in.optString("goal").length() > 0) box.addView(Ui.text(c, "Niatmu hari ini: " + in.optString("goal"), 14, Ui.NAVY, true));
+        box.addView(Ui.text(c, "INGAT TUGASMU · ketuk untuk mulai", 11, Ui.WARN, true));
+        if (in.optString("goal").length() > 0) {
+            final String g = in.optString("goal");
+            LinearLayout gr = Ui.row(c);
+            gr.setGravity(Gravity.CENTER_VERTICAL);
+            TextView gt = Ui.text(c, "Niatmu hari ini: " + g, 14, Ui.NAVY, true);
+            gr.addView(gt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            gr.addView(startPill(c));
+            gr.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 4));
+            gr.setOnClickListener(v -> StartActivity.open(c, g));
+            Ui.pressable(gr);
+            box.addView(gr);
+        }
         int n = 0;
         for (JSONObject t : open) {
             int q = Planner.quadrant(t);
             if (q > 2 || n >= 3) break;
-            box.addView(Ui.dot(c, QCOL[q], t.optString("t") + "  · " + Planner.QUAD[q][0], 13.5f, Ui.NAVY, q == 1));
+            final String tt = t.optString("t");
+            LinearLayout tr = Ui.row(c);
+            tr.setGravity(Gravity.CENTER_VERTICAL);
+            View dot = Ui.dot(c, QCOL[q], tt + "  · " + Planner.QUAD[q][0], 13.5f, Ui.NAVY, q == 1);
+            tr.addView(dot, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            tr.addView(startPill(c));
+            tr.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 4));
+            tr.setOnClickListener(v -> StartActivity.open(c, tt));
+            Ui.pressable(tr);
+            box.addView(tr);
             n++;
         }
         if (n == 0 && in.optString("goal").isEmpty()) box.addView(Ui.text(c, "Belum ada daftar tugas. Isi niat dan tugas pentingmu di tab Rencana.", 13, Ui.MUTED, false));

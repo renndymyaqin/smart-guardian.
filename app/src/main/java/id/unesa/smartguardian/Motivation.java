@@ -31,7 +31,7 @@ public final class Motivation {
         switch (icon) {
             case "🌱": return new Object[]{R.drawable.cine_tunas, "PENGINGAT LEMBUT", "Kamu tidak sedang dilarang. Kamu sedang belajar memilih.", "Satu jeda kecil menumbuhkan kendali diri."};
             case "🧭": case "⏸": return new Object[]{R.drawable.cine_senja, "WAKTUNYA JEDA", "Berhenti sejenak bukan kalah. Matahari pun beristirahat.", "Layar akan tetap ada. Momen ini tidak."};
-            case "🔒": return new Object[]{R.drawable.cine_bintang, "BATAS HARI INI", "Kamu sudah menepati janji pada dirimu sendiri.", "Itu bukan hal kecil. Itu karakter."};
+            case "🔒": return new Object[]{R.drawable.cine_bintang, "BATAS HARI INI", "Layar sudah cukup hari ini. Sisa harimu milik hal yang kamu niatkan.", "Ketuk tugasmu di bawah untuk mulai dari langkah kecil."};
             case "🌀": return new Object[]{R.drawable.cine_hutan, "SEJENAK SAJA", "Scroll tanpa arah melelahkan pikiran yang sebenarnya hebat.", "Ayo isi dengan hal yang membuatmu tumbuh."};
             case "⛔": case "🚫": return new Object[]{R.drawable.cine_fajar, "KAMU BERHARGA", "Perhatianmu terlalu berharga untuk konten yang merampasnya.", "Pilih hal yang membuatmu bangga besok pagi."};
             case "☀️": return new Object[]{R.drawable.cine_fajar, "HARI BARU", "Hari ini belum tertulis. Kamu yang memegang penanya.", "Tulis satu niat kecil untuk dirimu."};

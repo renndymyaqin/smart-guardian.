@@ -90,9 +90,18 @@ public class GuardService extends Service {
 
     @Override public IBinder onBind(Intent i) { return null; }
 
+    private static GuardService self;
+
+    /** Menutup kartu sementara agar layar "Mulai sekarang" terlihat; penjaga tetap aktif. */
+    static void dismissOverlay() {
+        final GuardService s = self;
+        if (s != null) s.h.post(s::hide);
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        self = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         channels();
         Notification n = runningNotif("Penjaga aktif", "Memantau aplikasi sesuai aturan pemakaian yang disepakati.");
@@ -116,6 +125,7 @@ public class GuardService extends Service {
         h.removeCallbacksAndMessages(null);
         hide();
         HeartRate.stop();
+        self = null;
         super.onDestroy();
     }
 

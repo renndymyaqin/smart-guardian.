@@ -67,8 +67,16 @@ public class ProtectorService extends AccessibilityService {
         return all.contains(me) || all.contains(shortMe);
     }
 
+    private static ProtectorService self;
+
+    static void dismissOverlay() {
+        final ProtectorService s = self;
+        if (s != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(s::hide);
+    }
+
     @Override
     protected void onServiceConnected() {
+        self = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         Store.log(this, "Pelindung aktif");
     }
@@ -76,7 +84,7 @@ public class ProtectorService extends AccessibilityService {
     @Override public void onInterrupt() { }
 
     @Override
-    public void onDestroy() { hide(); super.onDestroy(); }
+    public void onDestroy() { hide(); self = null; super.onDestroy(); }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
