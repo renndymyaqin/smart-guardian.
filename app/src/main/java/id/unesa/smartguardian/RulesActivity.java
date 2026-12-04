@@ -176,6 +176,13 @@ public class RulesActivity extends Activity {
         f3.setChecked(Store.strictOn(this));
         f3.setOnCheckedChangeListener((x, v) -> { Store.setStrictOn(this, v); Store.log(this, "Mode ketat: " + (v ? "aktif" : "mati")); });
         fc.addView(f3);
+        Switch f4 = new Switch(this);
+        f4.setText("Kunci video & foto layar penuh di X/Twitter, Telegram, Reddit (disarankan)");
+        f4.setTextColor(Ui.NAVY);
+        f4.setPadding(0, Ui.dp(this, 10), 0, 0);
+        f4.setChecked(Store.mediaLock(this));
+        f4.setOnCheckedChangeListener((x, v) -> { Store.setMediaLock(this, v); Store.log(this, "Kunci media layar penuh: " + (v ? "aktif" : "mati")); });
+        fc.addView(f4);
         // Filter DNS keluarga: memblokir situs dewasa di semua browser dan aplikasi
         LinearLayout dn = Ui.column(this);
         dn.setPadding(0, Ui.dp(this, 12), 0, 0);

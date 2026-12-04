@@ -113,7 +113,8 @@ public final class ContentMonitor {
             "jilmek", "sepong", "ngocok", "crot", "ewean", "pentil", "desahan", "sex", "seks", "sexy", "fuck", "fucking",
             "hardcore", "threesome", "hotwife", "bdsm", "fetish", "lingerie", "topless", "bokepindo",
             "bokepviral", "indoviral", "viralindo", "skandal18", "vcsindo", "colmeks", "sangean", "horni", "angetin",
-            "omek", "jav18", "xnxxx", "porno18", "pornoindo"
+            "omek", "jav18", "xnxxx", "porno18", "pornoindo", "vcsan", "ewe", "ngocoks", "bokepin", "sangek", "binor", "pap18",
+            "papnude", "nudeindo", "spillbokep", "videobokep", "linkbokep", "avbokep", "javindo", "nsfwindo", "colmekk"
     };
     private static final String[] ADULT_P = {
             "open bo", "video syur", "konten dewasa", "adult content", "link bokep", "link viral 18",
@@ -201,10 +202,33 @@ public final class ContentMonitor {
         return n;
     }
 
+    /** Emoji yang hampir selalu dipakai akun/konten dewasa. */
+    private static final String[] ADULT_EMOJI = {"\uD83D\uDD1E" /* 🔞 */, "\uD83C\uDF46\uD83D\uDCA6" /* 🍆💦 */, "\uD83C\uDF51\uD83D\uDCA6" /* 🍑💦 */, "\uD83D\uDC45\uD83D\uDCA6" /* 👅💦 */};
+
+    /** Halaman pengaturan X yang membuka media sensitif tanpa peringatan. */
+    public static boolean sensitiveSettings(String text) {
+        return text.contains("media yang mungkin berisi konten sensitif") || text.contains("display media that may contain sensitive content")
+                || text.contains("may contain sensitive content") || text.contains("tandai media yang anda posting sebagai")
+                || (text.contains("konten yang anda lihat") && text.contains("sensitif")) || (text.contains("content you see") && text.contains("sensitive"));
+    }
+
+    private static final java.util.regex.Pattern VIEWER_CLASS = java.util.regex.Pattern.compile(
+            "(?i).*(gallery|immersive|mediaviewer|imageviewer|photoviewer|videoplayer|videoviewer|fullscreen|fullscreenvideo|mediaactivity|lightbox|photoactivity|videoactivity|storyviewer).*");
+
+    /** Layar video/foto layar penuh: dari nama kelas jendela, atau layar berteks sedikit yang berisi kontrol pemutar. */
+    public static boolean isMediaViewer(String winClass, String text) {
+        if (winClass != null && VIEWER_CLASS.matcher(winClass).matches()) return true;
+        if (text == null || text.length() > 260) return false;
+        boolean player = text.contains("jeda") || text.contains("putar") || text.contains("pause") || text.contains("play") || text.contains("bisukan") || text.contains("mute");
+        boolean close = text.contains("tutup") || text.contains("close") || text.contains("kembali") || text.contains("navigate up");
+        return player && close;
+    }
+
     public static Verdict classify(String screenText) {
         Verdict v = new Verdict();
         if (screenText == null || screenText.trim().isEmpty()) return v;
         String raw = screenText.toLowerCase(Locale.ROOT);
+        for (String em : ADULT_EMOJI) if (screenText.contains(em)) { v.kind = ADULT; v.reason = "Konten dewasa / 18+"; return v; }
         String norm = normalize(screenText, false);
         String leet = normalize(screenText, true);
         int adult = Math.max(count(norm, raw, ADULT_W, ADULT_P), count(leet, raw, ADULT_W, ADULT_P));

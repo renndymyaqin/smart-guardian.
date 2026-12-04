@@ -157,6 +157,9 @@ public final class Store {
     }
     public static boolean strictOn(Context c) { return p(c).getBoolean("strictOn", false); }
     public static void setStrictOn(Context c, boolean v) { p(c).edit().putBoolean("strictOn", v).apply(); }
+    /** Kunci video/foto layar penuh di X/Telegram/Reddit (aktif bawaan). */
+    public static boolean mediaLock(Context c) { return p(c).getBoolean("mediaLock", true); }
+    public static void setMediaLock(Context c, boolean v) { p(c).edit().putBoolean("mediaLock", v).apply(); }
     public static boolean doomOn(Context c) { return p(c).getBoolean("doomOn", true); }
     public static void setDoomOn(Context c, boolean v) { p(c).edit().putBoolean("doomOn", v).apply(); }
     /** Waktu konten positif hari ini per aplikasi (tidak memakan kuota harian). */

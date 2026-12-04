@@ -125,10 +125,13 @@ public class ProtectorService extends AccessibilityService {
     private long lastAnalyze = 0, lastDoom = 0, graceUntil = 0;
     private String lastSig = "";
 
+    private String winClass = "", winPkg = "";
+
     private void content(AccessibilityEvent e, String pkg) {
         long now = System.currentTimeMillis();
-        if (now < graceUntil) return;
         int type = e.getEventType();
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && e.getClassName() != null) { winClass = e.getClassName().toString(); winPkg = pkg; }
+        if (now < graceUntil) return;
         boolean scrolled = type == AccessibilityEvent.TYPE_VIEW_SCROLLED;
         boolean state = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
         if (!scrolled && !state && now - lastAnalyze < 1500) return;
@@ -168,6 +171,30 @@ public class ProtectorService extends AccessibilityService {
         }
 
         String text = screenText();
+
+        // X/Telegram/Reddit: video & foto layar penuh dikunci (konten dewasa sering tanpa teks sama sekali)
+        if (Store.filterOn(this) && Store.mediaLock(this) && ContentMonitor.isStrictApp(pkg) && now > strictOkUntil
+                && ContentMonitor.isMediaViewer(pkg.equals(winPkg) ? winClass : null, text)) {
+            ContentMonitor.Verdict mv = new ContentMonitor.Verdict();
+            mv.kind = ContentMonitor.ADULT;
+            mv.reason = "Video/foto layar penuh di " + Usage.label(this, pkg) + " dikunci, karena konten dewasa sering muncul tanpa tulisan";
+            Store.inc(this, "media");
+            Store.log(this, "Media layar penuh dikunci di " + Usage.label(this, pkg));
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            showContentBlock(mv, pkg);
+            return;
+        }
+        // Pengaturan "tampilkan media sensitif" di X dikunci agar peringatan konten sensitif tidak bisa dimatikan
+        if (Store.filterOn(this) && pkg.contains("twitter") && ContentMonitor.sensitiveSettings(text) && now > strictOkUntil) {
+            ContentMonitor.Verdict sv = new ContentMonitor.Verdict();
+            sv.kind = ContentMonitor.ADULT;
+            sv.reason = "Pengaturan konten sensitif di X dikunci oleh Smart Guardian";
+            Store.log(this, "Percobaan membuka pengaturan konten sensitif X dicegah");
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            showContentBlock(sv, pkg);
+            return;
+        }
+
         ContentMonitor.Verdict v = ContentMonitor.classify(text);
 
         // 1) Konten 18+ dan judi online: langsung diblokir
